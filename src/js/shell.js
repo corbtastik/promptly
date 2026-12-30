@@ -2005,8 +2005,10 @@
     if (closed) return;
 
     /* In-page anchors (footnotes): scroll within the output they sit in.
-       The same post can be in the scrollback twice, so ids repeat. */
-    if ((a.getAttribute("href") || "").startsWith("#")) {
+       The same post can be in the scrollback twice, so ids repeat. A name
+       with data-path and no page of its own (an S3 bucket, an image folder)
+       has href="#" too, but it is a path to run, so it falls through. */
+    if ((a.getAttribute("href") || "").startsWith("#") && !a.dataset.path) {
       e.preventDefault();
       const id = decodeURIComponent(a.getAttribute("href").slice(1));
       const scope = a.closest(".output") || document;
