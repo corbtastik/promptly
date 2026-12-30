@@ -1,0 +1,40 @@
+{
+  "label": "Terminal Themes",
+  "themes": [
+    {
+      "id": "pygmalion", "name": "Pygmalion", "description": "Navy, magenta and cyan",
+      "dark":  { "bg": "#151a44", "fg": "#d9dbea", "muted": "#8a8fb8", "bright": "#ffffff", "red": "#ff6b81", "green": "#5ff27a", "yellow": "#e9e06b", "blue": "#7aa2ff", "magenta": "#ff5fd2", "cyan": "#5fd0f0", "cursor": "#ff5fd2", "selection": "rgba(255, 95, 210, 0.28)", "raised": "#1f2558" },
+      "light": { "bg": "#f5f4fc", "fg": "#24284f", "muted": "#6c7099", "bright": "#0b0e30", "red": "#d12d5c", "green": "#12804a", "yellow": "#946400", "blue": "#3451c9", "magenta": "#c0168f", "cyan": "#0a7a9c", "cursor": "#c0168f", "selection": "rgba(192, 22, 143, 0.18)", "raised": "#e9e7f6" }
+    },
+    {
+      "id": "basic", "name": "Basic", "description": "Black on white, or white on black, like a fresh install",
+      "dark":  { "bg": "#0c0c0c", "fg": "#f2f2f2", "muted": "#8c8c8c", "bright": "#ffffff", "red": "#ff6b6b", "green": "#7ee787", "yellow": "#f2cc60", "blue": "#79b8ff", "magenta": "#d2a8ff", "cyan": "#76e3ea", "cursor": "#bfbfbf", "selection": "rgba(255, 255, 255, 0.22)", "raised": "#1a1a1a" },
+      "light": { "bg": "#ffffff", "fg": "#1d1d1f", "muted": "#7a7a80", "bright": "#000000", "red": "#c41a16", "green": "#007400", "yellow": "#826b28", "blue": "#0b4bc8", "magenta": "#a90d91", "cyan": "#0f7f8a", "cursor": "#7f7f7f", "selection": "rgba(11, 75, 200, 0.18)", "raised": "#f2f2f4" }
+    },
+    {
+      "id": "homebrew", "name": "Homebrew", "description": "Green phosphor",
+      "dark":  { "bg": "#000000", "fg": "#28fe14", "muted": "#1f9e12", "bright": "#8dff7f", "red": "#ff6a5f", "green": "#28fe14", "yellow": "#d7ff4a", "blue": "#3fd07a", "magenta": "#8dff7f", "cyan": "#5fffa0", "cursor": "#28fe14", "selection": "rgba(40, 254, 20, 0.25)", "raised": "#0b1a08" },
+      "light": { "bg": "#f1faee", "fg": "#0d5f07", "muted": "#5a8a52", "bright": "#063a02", "red": "#b3261e", "green": "#0d7a06", "yellow": "#6b7a00", "blue": "#13744a", "magenta": "#2f7d1f", "cyan": "#0f7a55", "cursor": "#0d7a06", "selection": "rgba(13, 122, 6, 0.18)", "raised": "#e2f2dc" }
+    },
+    {
+      "id": "ocean", "name": "Ocean", "description": "Deep blue",
+      "dark":  { "bg": "#224fbc", "fg": "#ffffff", "muted": "#b3c6f2", "bright": "#ffffff", "red": "#ffb3b3", "green": "#a6f5b5", "yellow": "#ffe680", "blue": "#c8d8ff", "magenta": "#ffc2f0", "cyan": "#9eefff", "cursor": "#ffffff", "selection": "rgba(255, 255, 255, 0.3)", "raised": "#1c43a3" },
+      "light": { "bg": "#eaf1ff", "fg": "#10337f", "muted": "#5a73a8", "bright": "#061f57", "red": "#c0392b", "green": "#1d7a3a", "yellow": "#8a6100", "blue": "#224fbc", "magenta": "#9b2c7e", "cyan": "#0d7290", "cursor": "#224fbc", "selection": "rgba(34, 79, 188, 0.18)", "raised": "#dbe6fc" }
+    },
+    {
+      "id": "red-sands", "name": "Red Sands", "description": "Sand and rust",
+      "dark":  { "bg": "#7a251e", "fg": "#d7c9a7", "muted": "#b9927c", "bright": "#fff3d6", "red": "#ff8f73", "green": "#c4d97a", "yellow": "#ffd479", "blue": "#9ec3e6", "magenta": "#f2b4c9", "cyan": "#9fe0d4", "cursor": "#ffd479", "selection": "rgba(255, 212, 121, 0.28)", "raised": "#6a1f19" },
+      "light": { "bg": "#f6ecd9", "fg": "#6e231c", "muted": "#9a7462", "bright": "#4a130e", "red": "#b0301f", "green": "#5d7314", "yellow": "#946000", "blue": "#2d5f8a", "magenta": "#a33a62", "cyan": "#1e7368", "cursor": "#b0301f", "selection": "rgba(176, 48, 31, 0.18)", "raised": "#ecdfc6" }
+    },
+    {
+      "id": "novel", "name": "Novel", "description": "Brown ink and cream paper",
+      "dark":  { "bg": "#2a201b", "fg": "#dfdbc3", "muted": "#9d8f7e", "bright": "#f6f1dc", "red": "#e07a5f", "green": "#a8c070", "yellow": "#e0b860", "blue": "#8fb3d9", "magenta": "#d79bc0", "cyan": "#84c7bd", "cursor": "#dfdbc3", "selection": "rgba(223, 219, 195, 0.2)", "raised": "#362a23" },
+      "light": { "bg": "#dfdbc3", "fg": "#3b2322", "muted": "#7f6c5c", "bright": "#1c0f0e", "red": "#a1301f", "green": "#4c6b1c", "yellow": "#8a5a00", "blue": "#1f4f8a", "magenta": "#8a2a6b", "cyan": "#1d6a6a", "cursor": "#73635a", "selection": "rgba(115, 99, 90, 0.25)", "raised": "#d3ceb2" }
+    },
+    {
+      "id": "man-page", "name": "Man Page", "description": "Pale yellow and black",
+      "dark":  { "bg": "#26240f", "fg": "#fef49c", "muted": "#a39c5c", "bright": "#fffbd1", "red": "#ff8a7a", "green": "#b5e07a", "yellow": "#fef49c", "blue": "#9ab8ff", "magenta": "#f0a6e6", "cyan": "#8fe0e0", "cursor": "#fef49c", "selection": "rgba(254, 244, 156, 0.22)", "raised": "#312e15" },
+      "light": { "bg": "#fef49c", "fg": "#000000", "muted": "#6b6534", "bright": "#000000", "red": "#a50000", "green": "#006b00", "yellow": "#7a5c00", "blue": "#0000b2", "magenta": "#8a008a", "cyan": "#006b75", "cursor": "#7f7f7f", "selection": "rgba(0, 0, 0, 0.18)", "raised": "#f3e98c" }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+---
+layout: layouts/terminal.njk
+cwd: "~"
+title: not found
+permalink: /404.html
+eleventyExcludeFromCollections: true
+---
+{%- from "partials/macros.njk" import block with context -%}
+{% call block("~", "cd /that/page") %}
+<p><span class="err">cd: no such file or directory:</span> <span id="missing">/that/page</span></p>
+<p class="muted">Try <a class="run" href="/" data-path="~">ls ~</a>, <a class="run" href="/posts/" data-path="~/posts">ls posts</a>, or type <code>help</code>.</p>
+{% endcall %}

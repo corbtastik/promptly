@@ -1,0 +1,12 @@
+---
+layout: layouts/terminal.njk
+cwd: "~"
+---
+{%- from "partials/macros.njk" import block, lsPosts with context -%}
+<pre class="banner" aria-label="{{ site.banner }}">{{ site.banner | figlet(site.bannerFont) }}</pre>
+<div class="motd">
+{%- for line in site.motd %}
+  <p>{{ line | replace("<", "&lt;") | replace(r/`([^`]+)`/g, "<a class=\"run\" href=\"#\" data-cmd=\"$1\">$1</a>") | safe }}</p>
+{%- endfor %}
+</div>
+{% call block("~", "ls -lt posts") %}{{ lsPosts(collections.posts | byDateDesc) }}{% endcall %}

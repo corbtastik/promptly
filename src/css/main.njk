@@ -1,0 +1,42 @@
+---
+permalink: /css/main.css
+eleventyExcludeFromCollections: true
+---
+{%- set def = themes.byId[site.theme] or themes.byId["pygmalion"] -%}
+/* ===========================================================
+   Themes — generated from src/_data/themes.js
+   ({{ themes.count }} themes, light and dark).
+
+   <html data-theme="<id>" data-mode="light|dark">
+   The head script sets both before first paint. With no
+   data-mode (JavaScript off, mode "auto"), the OS decides.
+   The default theme also sits on :root, as the fallback.
+   =========================================================== */
+:root {
+  --font: {{ site.font.family | safe }};
+  color-scheme: light;
+  {{ themes.decls(def.light) | safe }};
+  --chrome: #ecebe9; --chrome-fg: #4d4d4d; --tab: #dcdbd9; --tab-active: #fbfbfa; --desk: #c9c9ce;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  {{ themes.decls(def.dark) | safe }};
+  --chrome: #2a2a2e; --chrome-fg: #b9b9be; --tab: #222226; --tab-active: #3a3a40; --desk: #050506;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    {{ themes.decls(def.dark) | safe }};
+    --chrome: #2a2a2e; --chrome-fg: #b9b9be; --tab: #222226; --tab-active: #3a3a40; --desk: #050506;
+  }
+}
+{%- for t in themes.list %}
+[data-theme="{{ t.id }}"]{ {{- themes.decls(t.light) | safe -}} }
+[data-theme="{{ t.id }}"][data-mode="dark"]{ {{- themes.decls(t.dark) | safe -}} }
+{%- endfor %}
+
+{% include "css/terminal.css" %}
+{% include "css/markdown.css" %}
+{% include "css/syntax.css" %}
+{% include "css/image-grid.css" %}
+{% include "css/images.css" %}

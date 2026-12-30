@@ -1,0 +1,172 @@
+/* ===========================================================
+   `cat` output: markdown drawn the way a terminal viewer would.
+   One font size throughout; headings show their # marks.
+   =========================================================== */
+
+/* bat-style file header */
+.bat { color: var(--muted); margin: 0 0 1.2em; }
+.bat-row { display: flex; }
+.bat-row:first-child { border-top: 1px solid var(--border); padding-top: 0.15em; }
+.bat-row:last-child  { border-bottom: 1px solid var(--border); padding-bottom: 0.15em; }
+.bat-g { flex: none; width: 6ch; border-right: 1px solid var(--border); margin-right: 1ch; }
+.bat-c b { color: var(--bright); }
+.bat .tag { color: var(--cyan); text-decoration: none; }
+.bat .tag:hover { text-decoration: underline; }
+
+.md { max-width: 92ch; }
+
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 {
+  font-size: 1em;
+  line-height: inherit;
+  margin: 1.6em 0 0.6em;
+  color: var(--magenta);
+  font-weight: 700;
+}
+.md > h1:first-child { margin-top: 0; color: var(--bright); }
+.md h1::before { content: "# ";      color: var(--muted); }
+.md h2::before { content: "## ";     color: var(--muted); }
+.md h3::before { content: "### ";    color: var(--muted); }
+.md h4::before { content: "#### ";   color: var(--muted); }
+.md h3, .md h4, .md h5, .md h6 { color: var(--cyan); }
+
+.md p, .md ul, .md ol, .md table, .md blockquote, .md figure { margin: 0 0 1em; }
+
+.md a { color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; }
+.md a:hover { color: var(--bright); }
+.md strong { color: var(--bright); }
+.md em { font-style: italic; }
+
+.md :not(pre) > code {
+  color: var(--yellow);
+  background: var(--raised);
+  padding: 0.05em 0.35em;
+  border-radius: 3px;
+}
+
+.md ul { list-style: none; padding-left: 2ch; }
+.md ul > li { position: relative; }
+.md ul > li::before { content: "•"; position: absolute; left: -2ch; color: var(--magenta); }
+.md ol { padding-left: 3ch; }
+.md ol > li::marker { color: var(--magenta); }
+.md li > ul, .md li > ol { margin: 0; }
+
+.md blockquote {
+  margin-left: 0;
+  padding-left: 2ch;
+  border-left: 2px solid var(--magenta);
+  color: var(--muted);
+}
+.md blockquote p:last-child { margin-bottom: 0; }
+
+.md hr { border: 0; border-top: 1px dashed var(--muted); margin: 1.5em 0; }
+
+.md img { max-width: 100%; height: auto; }
+.md img:not([class]) { border-radius: 4px; }
+
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td {
+  text-align: left;
+  padding: 0.1em 1.2ch;
+  border: 1px solid var(--border);
+  vertical-align: top;
+}
+.md th { color: var(--bright); }
+
+/* code blocks */
+.md figure.code {
+  margin: 0 0 1.1em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.md figure.code figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.1em 1.2ch;
+  color: var(--muted);
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+}
+.md .copy {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.md .copy:hover, .md .copy:focus-visible { color: var(--bright); outline: none; }
+.md pre {
+  margin: 0;
+  padding: 0.7em 1.5ch;
+  overflow-x: auto;
+  font: inherit;
+  background: color-mix(in srgb, var(--raised) 50%, var(--bg));
+}
+.md pre code { font: inherit; }
+
+/* older / newer */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5em 2ch;
+  max-width: 92ch;
+  margin-top: 1.5em;
+  padding-top: 0.6em;
+  border-top: 1px dashed var(--border);
+}
+.pager a { color: var(--cyan); text-decoration: none; }
+.pager a:hover { text-decoration: underline; }
+
+/* ---------- more markdown ---------- */
+.md h5::before { content: "##### ";  color: var(--muted); }
+.md h6::before { content: "###### "; color: var(--muted); }
+.md h6 { color: var(--muted); }
+
+.md del, .md s { color: var(--muted); }
+.md mark { background: color-mix(in srgb, var(--yellow) 35%, transparent); color: var(--bright); font-weight: inherit; padding: 0 0.2em; }
+.md kbd {
+  font: inherit;
+  padding: 0 0.45em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--bright);
+}
+.md abbr[title] { text-decoration: underline dotted; cursor: help; }
+.md sub, .md sup { line-height: 0; }
+
+/* task lists */
+.md ul > li.task-list-item::before { content: none; }
+.md ul.contains-task-list { padding-left: 0; }
+.md .task-list-item-checkbox { accent-color: var(--magenta); margin: 0 1ch 0 0; vertical-align: -0.1em; }
+
+/* definition lists */
+.md dl { margin: 0 0 1em; }
+.md dt { color: var(--bright); font-weight: 700; }
+.md dd { margin: 0 0 0.4em 4ch; }
+.md dd::before { content: ": "; color: var(--muted); margin-left: -2ch; }
+
+/* footnotes */
+.md .footnote-ref a { color: var(--cyan); text-decoration: none; }
+.md hr.footnotes-sep { margin-top: 2em; }
+.md .footnotes { color: var(--muted); }
+.md .footnotes ol { padding-left: 4ch; }
+.md .footnotes li::marker { content: "[" counter(list-item) "] "; color: var(--cyan); }
+.md .footnote-backref { text-decoration: none; }
+
+/* tables: a reverse-video header row, like a terminal app; click to sort */
+.md th {
+  color: var(--bg);
+  background: var(--magenta);
+  border-color: var(--magenta);
+  white-space: nowrap;
+}
+.md th[aria-sort] { cursor: pointer; user-select: none; }
+.md th[aria-sort]::after { content: " ⇅"; opacity: 0.45; }
+.md th[aria-sort="ascending"]::after { content: " ▲"; opacity: 1; }
+.md th[aria-sort="descending"]::after { content: " ▼"; opacity: 1; }
+.md th:focus-visible { outline: 2px solid var(--cursor); outline-offset: -2px; }
+.md td { border-color: var(--border); }

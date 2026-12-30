@@ -1,0 +1,8 @@
+---
+layout: layouts/terminal.njk
+cwd: "~/posts"
+title: posts
+permalink: /posts/
+---
+{%- from "partials/macros.njk" import block, lsPosts with context -%}
+{% call block("~/posts", "ls -lt") %}{{ lsPosts(collections.posts | byDateDesc) }}{% endcall %}

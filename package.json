@@ -1,0 +1,25 @@
+{
+  "name": "promptly",
+  "version": "1.0.0",
+  "description": "An Eleventy blog that looks and works like a macOS terminal.",
+  "license": "MIT",
+  "author": "Corbs",
+  "type": "module",
+  "scripts": {
+    "start": "eleventy --serve",
+    "dev": "eleventy --serve",
+    "build": "eleventy",
+    "clean": "rm -rf _site",
+    "deploy": "firebase deploy --only hosting"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.2",
+    "figlet": "^1.8.0",
+    "js-yaml": "^4.3.3",
+    "markdown-it-anchor": "^9.2.1",
+    "markdown-it-deflist": "^3.0.1",
+    "markdown-it-footnote": "^4.2.0",
+    "markdown-it-task-lists": "^2.1.1",
+    "prismjs": "^1.30.0"
+  }
+}

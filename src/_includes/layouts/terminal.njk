@@ -1,0 +1,74 @@
+{%- from "partials/macros.njk" import prompt with context -%}
+{%- set pageTitle = (title + " · " + site.title) if title else site.title -%}
+<!DOCTYPE html>
+<html lang="{{ site.lang }}" data-theme="{{ site.theme }}"{% if site.mode == "dark" or site.mode == "light" %} data-mode="{{ site.mode }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ pageTitle }}</title>
+  <meta name="description" content="{{ description or site.description }}">
+  {%- set defTheme = themes.byId[site.theme] or themes.byId["pygmalion"] %}
+  <meta name="theme-color" content="{{ defTheme.light.bg if site.mode == "light" else defTheme.dark.bg }}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="/feed.xml">
+  {%- if site.font.googleFonts %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ site.font.googleFonts }}">
+  {%- endif %}
+  <link rel="stylesheet" href="/css/main.css">
+  <script>
+    /* Apply the saved theme, mode and window state before first paint. */
+    (function () {
+      var d = document.documentElement, t = null, m = null;
+      var ids = {{ themes.list | pluck("id") | json | safe }};
+      try {
+        t = localStorage.getItem("shell:theme");
+        m = localStorage.getItem("shell:mode");
+        if (localStorage.getItem("shell:zoom") === "1") d.classList.add("zoomed");
+      } catch (e) {}
+      if (t && ids.indexOf(t) >= 0) d.dataset.theme = t;
+      if (m !== "dark" && m !== "light" && m !== "auto") m = "{{ site.mode or "dark" }}";
+      if (m === "auto") m = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      d.dataset.mode = m;
+      d.classList.add("js");
+    })();
+  </script>
+</head>
+<body>
+<div class="desk">
+  <div class="window" id="window">
+    <header class="titlebar">
+      <div class="lights">
+        <button type="button" class="light light-close" data-action="close" aria-label="New session" title="new session"></button>
+        <button type="button" class="light light-min" data-action="mode" aria-label="Toggle dark and light mode" title="toggle dark/light"></button>
+        <button type="button" class="light light-zoom" data-action="zoom" aria-label="Zoom window" title="zoom"></button>
+      </div>
+      <div class="title"><span class="folder" aria-hidden="true"></span><span id="title-text">{{ site.title }}</span></div>
+    </header>
+    <nav class="tabs" aria-label="Sections" id="tabs">
+      {%- for tab in site.tabs %}
+      <a class="tab" href="{{ tab.url }}" data-path="{{ tab.path }}"{% if tab.path == activeTab %} aria-current="page"{% endif %}>{{ tab.label }}</a>
+      {%- endfor %}
+      <a class="tab-new" href="/" target="_blank" rel="noopener" aria-label="New tab" title="New tab">+</a>
+    </nav>
+    <main class="screen" id="screen">
+      <div id="session" role="log" aria-label="Terminal output">
+        <p class="login" id="last-login">Last login: {{ page.date | loginDate }} on ttys001</p>
+        {{ content | safe }}
+      </div>
+      <div class="line live" id="live" data-cwd="{{ here }}">
+        {{- prompt(here) }} <label class="sr-only" for="cmd">Command</label><span class="view" id="view" aria-hidden="true"><span class="cursor"> </span></span><input id="cmd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      </div>
+    </main>
+  </div>
+</div>
+<noscript><p class="noscript">JavaScript is off, so this is a read-only terminal. Every name is still a link.</p></noscript>
+<script type="application/json" id="shell-config">{{ {
+  user: site.user, host: site.host, home: site.home, shell: site.shell, shellVersion: site.shellVersion,
+  title: site.title, banner: (site.banner | figlet(site.bannerFont)),
+  defaultTheme: site.theme, defaultMode: (site.mode or "dark"), tabs: site.tabs, built: (page.date | isoDate)
+} | json | safe }}</script>
+<script src="/js/shell.js" defer></script>
+</body>
+</html>

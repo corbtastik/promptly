@@ -1,0 +1,40 @@
+# promptly settings
+# Everything the site is configurable by lives here. Templates see it as `site`.
+
+title: promptly                # the blog title: window title bar, browser tab, feed
+description: A blog that looks and works like a terminal. Type `help` to get started.
+url: https://promptly-blog.web.app # absolute URL, used in the feed
+author: Corbs
+lang: en
+
+# The prompt: user@host:path|⇒
+user: corbs                     # also the owner in `ls -l`, and `whoami`
+host: promptly                  # also `hostname` and `uname -a`
+home: /Users/corbs              # what `pwd` prints for ~
+shell: sh                       # name in errors, `help`, `neofetch` and $SHELL
+shellVersion: ""                # optional, shown after the name
+
+# Home page banner (any figlet font) and message of the day.
+# Text in backticks becomes a clickable command.
+banner: promptly
+bannerFont: ANSI Shadow
+motd:
+  - "Welcome. This blog is a shell: type a command, or just click things."
+  - "Try `help`, `ls`, `cat demo.md`, `tree`, `grep eleventy` or `theme`."
+
+font:
+  family: '"JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace'
+  googleFonts: https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap
+
+# Default color theme and mode. Themes: src/_data/terminalThemes.json,
+# plus solo's palettes in src/_data/palettes.json.
+theme: pygmalion               # run `theme` in the shell to see all 75
+mode: dark                     # dark, light, or auto (follow the OS)
+
+# The tab bar: a path in the shell, and the page it opens
+tabs:
+  - { label: "~", path: "~", url: / }
+  - { label: "~/posts", path: "~/posts", url: /posts/ }
+  - { label: "~/tags", path: "~/tags", url: /tags/ }
+  - { label: about.md, path: "~/about.md", url: /about/ }
+  - { label: demo.md, path: "~/demo.md", url: /demo/ }

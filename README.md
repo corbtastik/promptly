@@ -1,0 +1,209 @@
+# promptly
+
+A blog that looks and works like a macOS terminal. It's built with
+[Eleventy](https://www.11ty.dev/).
+
+**Demo: [promptly-blog.web.app](https://promptly-blog.web.app)**
+
+Each page sits in a terminal window with traffic lights, tabs and a colored prompt.
+The prompt at the bottom is live. Type a command, or click a link and watch it type
+one for you.
+
+```
+corbs@promptly:~|⇒ posts
+corbs@promptly:~|⇒ cat posts/hello-world.md
+corbs@promptly:~|⇒ find eleventy
+```
+
+## Quick start
+
+```bash
+npm install
+npm start       # http://localhost:8080, rebuilds on save
+npm run build   # writes _site/
+npm run deploy  # builds, then deploys to Firebase Hosting
+```
+
+## How it works
+
+Every page is plain static HTML: one command and its output. The pages work with
+JavaScript off, and search engines can read them. `js/shell.js` makes the prompt live.
+
+- The shell loads `/fs.json`. This is a virtual filesystem built from your content.
+  `ls`, `cd`, `tree`, `find`, `grep`, `head` and `wc` run in the browser with no
+  more requests.
+- `cat` fetches the real page and adds its output to the screen. It also moves the
+  address bar to that page, so you can share or reload it. Back and forward replay
+  the command.
+- A click on a link types the matching command and runs it. Files get `cat`.
+  Folders get `cd` and `ls`.
+
+| Page | Path in the shell | What it shows |
+|------|-------------------|---------------|
+| `/` | `~` | banner, welcome message, `ls -lt posts` |
+| `/posts/` | `~/posts` | `ls -lt` |
+| `/posts/<slug>/` | `~/posts/<slug>.md` | `cat <slug>.md` |
+| `/tags/` | `~/tags` | `ls -l` |
+| `/tags/<tag>/` | `~/tags/<tag>` (links to the posts) | `ls -l` |
+| `/about/` | `~/about.md` | `cat about.md` |
+| `/demo/` | `~/demo.md` | every feature on one page |
+| — | `~/images/<gallery>/` | one folder per gallery; `cat` a photo to see it |
+| `/feed.xml` | `~/feed.xml` | the Atom feed |
+
+## Where things live
+
+```
+src/
+├── posts/              one markdown file per post
+├── about.md            a page in ~ (any page with `fsPath` joins the filesystem)
+├── demo.md             the demo page
+├── index.njk           home: banner, welcome message, post list
+├── posts.njk tags.njk tag.njk 404.njk feed.njk
+├── fs.11ty.js          builds /fs.json
+├── _data/
+│   ├── terminalThemes.json   terminal color profiles, dark and light
+│   ├── palettes.json         solo's 67 palettes, unchanged
+│   ├── ig-*.yml              image galleries (also ~/images in the shell)
+│   ├── videos.yml            video embeds
+│   ├── themes.js             merges them into 75 themes
+│   └── eleventyComputed.js   working folder, file size, active tab
+├── _includes/
+│   ├── layouts/terminal.njk  the window: title bar, tabs, screen, prompt
+│   ├── layouts/file.njk      `cat` output with a bat-style header
+│   ├── partials/macros.njk   prompt, command block, ls rows
+│   └── css/                  terminal, markdown, syntax and image grid styles
+├── css/main.njk        builds the theme CSS from themes.js
+├── themes.11ty.js      builds /themes.json for the `theme` command
+├── js/shell.js         the live shell
+└── static/             copied to the site root
+```
+
+## Writing a post
+
+```yaml
+---
+title: Hello, world
+description: Shown in the feed and in the posts table.
+date: 2026-12-29
+tags: [meta]
+---
+```
+
+Put the file in `src/posts/`. Each tag becomes a folder under `~/tags`. To place a
+page somewhere else in the filesystem, give it `fsPath`, `layout: layouts/file.njk`
+and a `permalink`. `about.md` shows how.
+
+## Settings
+
+Settings live in `settings.yml` at the project root.
+
+| Key | What it sets |
+|-----|--------------|
+| `title` | the blog title: window title bar, browser tab, feed |
+| `user`, `host`, `home` | what the prompt and `pwd` show |
+| `shell`, `shellVersion` | the shell name in errors, `help` and `neofetch` |
+| `banner`, `bannerFont` | the home page banner; any [figlet](https://github.com/patorjk/figlet.js) font |
+| `motd` | lines under the banner; text in backticks becomes a clickable command |
+| `theme` | the default color theme (run `theme` to list all 75) |
+| `mode` | `dark`, `light` or `auto` (follow the OS) |
+| `tabs` | the tab bar; each tab has a `path` in the shell and a `url` |
+| `font` | the font stack and an optional Google Fonts URL |
+| `url` | the site's address, used in the feed |
+
+## Commands
+
+Run `help` to list them all and `man <command>` to learn one:
+
+`ls cd pwd cat head wc grep find tree open history clear echo date whoami hostname
+uname uptime alias theme mode posts tags neofetch exit`
+
+The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` and
+`!n`, `$VARS` and `*` globs. To change folders, use `cd`.
+
+- `posts` draws a table of every post: title, summary and date.
+- `tags` draws a table of every tag and the posts that carry it.
+- `find <words>` searches the whole blog. It looks at names, titles, tags,
+  descriptions and contents. Case doesn't matter, and every word must match. Quote
+  a phrase to match it whole. Name and title hits come first. `find ~/posts theme`
+  searches one folder. `search` does the same thing.
+- `find` with only paths, or with `-name` or `-type`, works like the classic find.
+- `open photo.jpg` shows the photo inline. `open about.md` loads the real page.
+
+Keys: `↑` and `↓` for history (kept between visits), `Tab` to complete (twice to
+list), and `Ctrl+L`, `Ctrl+C`, `Ctrl+D`, `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`,
+`Ctrl+W`.
+
+The traffic lights work. Red opens a new session at the home page. Yellow flips
+between dark and light. Green zooms the window to fill the browser. A double-click
+on the title bar zooms too.
+
+## Themes
+
+There are 75 color themes, and each has a dark and a light mode. Seven are terminal
+profiles. The rest are the palettes from [solo](https://github.com/corbtastik/solo).
+You pick the theme and the mode on their own:
+
+```bash
+theme                  # list them all; * marks the current one
+theme ls material      # list the ones that match
+theme matrix-green     # switch (Tab completes)
+mode light             # dark, light, auto or toggle
+theme reset            # back to the default in settings.yml
+```
+
+The browser saves both choices and applies them before the page draws. The window
+frame follows the mode, as it does on macOS.
+
+## Image grids
+
+The image grid comes from solo. It uses the same shortcode and the same `ig-*.yml`
+files:
+
+```njk
+{% imageGrid %}                  {# src/_data/ig-images.yml, 4 columns #}
+{% imageGrid "ig-camping", 2 %}  {# another file, 2 columns #}
+```
+
+```yaml
+- name: "campfire"
+  src: "https://storage.googleapis.com/corbs-foto/broken-bow-we-go/campfire.jpg"
+  description: "Fire's going."
+```
+
+Click a photo to open it in place. The arrow buttons or the `←` and `→` keys move
+through the set. A click or `Esc` closes it. With JavaScript off, each thumbnail
+links to its photo.
+
+Each gallery is also a folder under `~/images`. `ls -l` lists the captions, and
+`cat`, `imgcat` or `open` prints a photo inline.
+
+## Markdown and components
+
+The [demo page](https://promptly-blog.web.app/demo/) shows all of these:
+
+- Standard markdown, plus definition lists, footnotes, task lists and indented code
+  blocks. Headings get ids, so `/demo/#tables` links to a section.
+- Code blocks with a label bar and a `[copy]` button. Text after the language sets
+  the label: ```` ```yaml Front matter ````.
+- Sortable tables. Click a header to sort. Click again to reverse.
+- Image classes from solo: `thumbnail`, `is-16` to `is-512`, `is-circle-*`, and
+  4:3, 3:4, 16:9 and 9:16 boxes such as `is-256-by-144`.
+- Video embeds. `{% video %}` reads `src/_data/videos.yml`. `{% video "talks" %}`
+  reads another file.
+
+## Deploying
+
+The site deploys to Firebase Hosting. `firebase.json` names the site
+(`promptly-blog`) and builds before each deploy:
+
+```bash
+firebase login   # once
+npm run deploy
+```
+
+To use your own site, change `site` in `firebase.json` and the project in
+`.firebaserc`. Then set `url` in `settings.yml` to match.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

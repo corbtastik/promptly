@@ -1,0 +1,27 @@
+---
+layout: layouts/terminal.njk
+---
+{%- from "partials/macros.njk" import block with context -%}
+{%- set name = fsPath | basename -%}
+{%- set tagsHere = (tags or []) | userTags -%}
+{% call block(here, "cat " + name) %}
+<div class="bat">
+  <div class="bat-row"><span class="bat-g"></span><span class="bat-c">File: <b>{{ name }}</b></span></div>
+  <div class="bat-row bat-meta"><span class="bat-g"></span><span class="bat-c">
+    <time datetime="{{ page.date | isoDate }}">{{ page.date | ymd }}</time>
+    {%- if tagsHere.length %} ·{% for t in tagsHere %} <a class="tag" href="/tags/{{ t | slugify }}/" data-path="~/tags/{{ t | slugify }}">#{{ t }}</a>{% endfor %}{% endif %}
+  </span></div>
+</div>
+<article class="md">
+  <h1>{{ title }}</h1>
+  {{ content | safe }}
+</article>
+{%- if tags and ("posts" in tags) %}
+{%- set prev = collections.posts | getPreviousCollectionItem(page) %}
+{%- set next = collections.posts | getNextCollectionItem(page) %}
+<nav class="pager" aria-label="More posts">
+  {%- if prev %}<a href="{{ prev.url }}" data-path="{{ prev.data.fsPath }}"><span class="muted">older ←</span> {{ prev.data.title }}</a>{% endif %}
+  {%- if next %}<a href="{{ next.url }}" data-path="{{ next.data.fsPath }}">{{ next.data.title }} <span class="muted">→ newer</span></a>{% endif %}
+</nav>
+{%- endif %}
+{% endcall %}

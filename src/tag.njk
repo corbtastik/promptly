@@ -1,0 +1,22 @@
+---
+layout: layouts/terminal.njk
+pagination:
+  data: collections.tagList
+  size: 1
+  alias: tag
+permalink: "/tags/{{ tag | slugify }}/"
+eleventyComputed:
+  cwd: "~/tags/{{ tag | slugify }}"
+  title: "#{{ tag }}"
+---
+{%- from "partials/macros.njk" import block with context -%}
+{%- set items = collections[tag] | byDateDesc -%}
+{% call block(cwd, "ls -l") %}
+<div class="ls-l">
+<div class="total">total {{ items | length * 8 }}</div>
+{%- for item in items %}
+{%- set name = item.data.fsPath | basename %}
+<div class="row"><span class="perm">lrwxr-xr-x</span><span class="ln">1</span><span class="own">{{ site.user }}</span><span class="grp">staff</span><span class="sz">{{ ("../../posts/" + name) | length }}</span><span class="dt">{{ item.date | lsDate }}</span><a class="name f-link" href="{{ item.url }}" data-path="{{ item.data.fsPath }}">{{ name }}</a><span class="note"><span class="arrow">-&gt; ../../posts/{{ name }}</span> {{ item.data.title }}</span></div>
+{%- endfor %}
+</div>
+{% endcall %}

@@ -1,0 +1,12 @@
+/* Prism tokens, in the theme's syntax colors */
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--sh-comment); font-style: italic; }
+.token.punctuation { color: color-mix(in srgb, var(--fg) 70%, var(--muted)); }
+.token.keyword, .token.atrule, .token.important, .token.selector { color: var(--sh-keyword); }
+.token.string, .token.char, .token.attr-value, .token.inserted, .token.url { color: var(--sh-string); }
+.token.function, .token.builtin, .token.class-name { color: var(--sh-function); }
+.token.property, .token.tag, .token.deleted, .token.attr-name, .token.variable { color: var(--sh-variable); }
+.token.number, .token.boolean, .token.constant, .token.symbol { color: var(--yellow); }
+.token.operator, .token.entity, .token.regex { color: var(--cyan); }
+.token.parameter { color: var(--fg); }
+.token.bold { font-weight: 700; }
+.token.italic { font-style: italic; }

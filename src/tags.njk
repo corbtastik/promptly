@@ -1,0 +1,16 @@
+---
+layout: layouts/terminal.njk
+cwd: "~/tags"
+title: tags
+permalink: /tags/
+---
+{%- from "partials/macros.njk" import block, lsDir with context -%}
+{% call block("~/tags", "ls -l") %}
+<div class="ls-l">
+<div class="total">total {{ collections.tagList | length * 8 }}</div>
+{%- for tag in collections.tagList %}
+{%- set items = collections[tag] | byDateDesc %}
+{{ lsDir(tag | slugify, "~/tags/" + (tag | slugify), "/tags/" + (tag | slugify) + "/", items | length, items[0].date) }}
+{%- endfor %}
+</div>
+{% endcall %}
