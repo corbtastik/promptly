@@ -1,0 +1,18 @@
+---
+layout: layouts/terminal.njk
+title: Videos
+cwd: "~/videos"
+permalink: /videos/
+eleventyExcludeFromCollections: true
+---
+{%- from "partials/macros.njk" import block with context -%}
+{% call block("~/videos", "play") %}
+<section class="vlib" data-dir="~/videos">
+  <ul class="vlib-fallback">
+  {%- for v in localVideos %}
+    {%- set m = videoMeta[v.name] or {} %}
+    <li><a class="name f-vid" href="{{ v.url }}" data-path="~/videos/{{ v.name }}">{{ v.name }}</a> <span class="muted">{{ m.title or v.name }} · {{ v.size | humanSize }}</span></li>
+  {%- endfor %}
+  </ul>
+</section>
+{% endcall %}

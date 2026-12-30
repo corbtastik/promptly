@@ -42,5 +42,6 @@ tabs:                               # the tab bar: each tab's label and the page
   - { label: "~", path: "~", url: / }
   - { label: "~/posts", path: "~/posts", url: /posts/ }
   - { label: "~/tags", path: "~/tags", url: /tags/ }
+  - { label: "~/videos", path: "~/videos", url: /videos/ }
   - { label: about.md, path: "~/about.md", url: /about/ }
   - { label: demo.md, path: "~/demo.md", url: /demo/ }

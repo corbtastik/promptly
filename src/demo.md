@@ -31,7 +31,7 @@ This page comes from one markdown file, `src/demo.md`. In the shell it lives at
 
 * **A terminal window** with traffic lights, tabs and a colored prompt.
   The default theme draws it in magenta, yellow and cyan on navy.
-* **A live shell.** It has 28 commands, tab completion, history and aliases. Run
+* **A live shell.** It has 29 commands, tab completion, history and aliases. Run
   `help` to see them.
 * **A filesystem built from your content.** Posts live in `~/posts`, tags in
   `~/tags` and photos in `~/images`.
@@ -457,6 +457,35 @@ Each page draws as it scrolls into view, so a long PDF opens fast.
 Every PDF in `src/static/files/` is also a file in `~/files`. Run
 `cat ~/files/promptly-cheatsheet.pdf` to open it at the prompt. With JavaScript
 off, the viewer is a plain link, and the browser opens the file itself.
+
+## Video library
+
+Put videos in `src/static/videos/` and they become a library at
+[`~/videos`](/videos/). Run `play ~/videos`, or click the `~/videos` tab:
+
+* **The library** shows each video as a card with a thumbnail, its length and how
+  far you got. Hover a card and it plays, muted. Filter by title, sort by date,
+  title, length, size or last watched, and drag `size` to resize the cards.
+  Videos you started show up under *continue watching*.
+* **The player** opens when you click a card, or run `play clip.mp4`. Drag the
+  seek bar, or hover it to see that frame. It has speed, volume,
+  picture-in-picture, fullscreen and download. It remembers where you stopped.
+
+Click the video to give it the keyboard. Then space plays and pauses, the arrows
+skip 5 seconds, and 0 to 9 jump through it. Type any letter and you're back at the
+prompt.
+
+The browser makes the thumbnails itself, so there's no build step. Titles come
+from the file names, or from `src/_data/videoMeta.yml`:
+
+```yaml src/_data/videoMeta.yml
+mandelbrot-zoom.mp4:
+  title: Mandelbrot zoom
+  description: A slow dive into the Mandelbrot set. ffmpeg draws every frame.
+```
+
+The same library works for any folder of videos in `~/s3`. The four demo clips
+come from ffmpeg's own test sources.
 
 ## Author
 

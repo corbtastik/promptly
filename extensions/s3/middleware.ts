@@ -10,7 +10,9 @@
  *   GET /api/s3/ls?path=                   the buckets the user can list
  *   GET /api/s3/ls?path=bucket/prefix/     one level of a bucket
  *   GET /api/s3/get?path=bucket/key        an object (&max=N for the first N
- *                                          bytes, &download=1 to save it)
+ *                                          bytes, &download=1 to save it).
+ *                                          A Range header passes through, so
+ *                                          videos stream and seek.
  */
 import { GetObjectCommand, ListBucketsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -57,6 +59,7 @@ function failure(err: unknown): [number, { error: string; message: string }] {
   const code = e.Code || e.name || "Error";
   const status = e.$metadata?.httpStatusCode;
   if (code === "AccessDenied" || status === 403) return [403, { error: "AccessDenied", message: "Permission denied" }];
+  if (code === "InvalidRange" || status === 416) return [416, { error: "InvalidRange", message: "Range not satisfiable" }];
   if (code === "NoSuchBucket" || code === "NoSuchKey" || code === "NotFound" || status === 404)
     return [404, { error: code, message: "No such file or directory" }];
   return [502, { error: code, message: e.message || "The S3 request failed" }];
@@ -96,11 +99,14 @@ export function s3Middleware(cfg: S3Config) {
     return { dirs, files, truncated };
   }
 
-  async function get(res: ServerResponse, path: string, max: number, download: boolean): Promise<void> {
+  async function get(res: ServerResponse, path: string, max: number, download: boolean, range?: string): Promise<void> {
     const [Bucket, Key] = split(path);
     if (!Bucket || !Key) return send(res, 400, { error: "BadPath", message: "Name an object: bucket/key" });
-    const out = await client.send(new GetObjectCommand({ Bucket, Key, Range: max > 0 ? `bytes=0-${max - 1}` : undefined }));
-    res.statusCode = 200;
+    const Range = max > 0 ? `bytes=0-${max - 1}` : /^bytes=\d*-\d*$/.test(range || "") ? range : undefined;
+    const out = await client.send(new GetObjectCommand({ Bucket, Key, Range }));
+    res.statusCode = out.ContentRange ? 206 : 200;
+    res.setHeader("Accept-Ranges", "bytes");
+    if (out.ContentRange) res.setHeader("Content-Range", out.ContentRange);
     res.setHeader("Content-Type", out.ContentType || "application/octet-stream");
     if (out.ContentLength != null) res.setHeader("Content-Length", String(out.ContentLength));
     res.setHeader("Cache-Control", "no-store");
@@ -127,7 +133,7 @@ export function s3Middleware(cfg: S3Config) {
         case "/api/s3/ls":
           return send(res, 200, await list(path));
         case "/api/s3/get":
-          return await get(res, path, Number(url.searchParams.get("max")) || 0, url.searchParams.has("download"));
+          return await get(res, path, Number(url.searchParams.get("max")) || 0, url.searchParams.has("download"), req.headers.range);
         default:
           return send(res, 404, { error: "NotFound", message: "No such endpoint" });
       }

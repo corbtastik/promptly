@@ -120,7 +120,7 @@ see them all.
 Run `help` to list them all and `man <command>` to learn one:
 
 `ls cd pwd cat head wc grep find tree open history clear echo date whoami hostname
-uname uptime alias theme mode posts tags settings neofetch exit`
+uname uptime alias theme mode posts tags settings play neofetch exit`
 
 The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` and
 `!n`, `$VARS` and `*` globs. To change folders, use `cd`.
@@ -134,6 +134,7 @@ The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` 
   a phrase to match it whole. Name and title hits come first. `find ~/posts theme`
   searches one folder. `search` does the same thing.
 - `find` with only paths, or with `-name` or `-type`, works like the classic find.
+- `play ~/videos` shows a folder's videos, and `play clip.mp4` plays one.
 - `open photo.jpg` shows the photo inline, and `cat guide.pdf` shows the PDF.
   `open about.md` loads the real page.
 
@@ -214,6 +215,29 @@ This works for PDFs in posts and for PDFs in `~/s3`.
 
 PDF.js loads only the first time a PDF shows, so other pages stay light. Each page
 draws as it scrolls into view. With JavaScript off, the viewer is a plain link.
+
+## Videos
+
+A folder of videos becomes a library, after
+[playful](https://github.com/corbtastik/playful), in promptly's terminal style.
+
+- Put videos in `src/static/videos/`. They're served at `/videos/<name>`, the
+  shell lists them in `~/videos`, and `/videos/` is the library page.
+- `play ~/videos` (or the `~/videos` tab) shows the library: thumbnails, length,
+  progress, a muted preview on hover, a filter, five sorts, a card size slider
+  and *continue watching*.
+- `play clip.mp4` (or `cat` or `open`) shows the player. It has a seek bar with
+  a frame preview on hover, speed, volume, picture-in-picture, fullscreen and
+  download. It remembers where you stopped.
+- Click the video to give it the keyboard: space, the arrows, Home/End and 0–9.
+  Any other key goes back to the prompt.
+- Titles and descriptions come from `src/_data/videoMeta.yml`, or from the file
+  name.
+
+The browser makes the thumbnails from the video itself, so there's no ffmpeg
+step. Any `~/s3` folder with videos works the same way, and the S3 proxy passes
+range requests through so seeking works. mp4, m4v, webm, mov and ogv play when
+the browser can decode them.
 
 ## S3 browser extension
 

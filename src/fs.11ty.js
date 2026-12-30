@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { titleOf } from "../lib/videos.js";
 
 /*
  * /fs.json — the virtual filesystem the shell in js/shell.js walks.
@@ -8,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
  *   ~/posts/<slug>.md      every post
  *   ~/tags/<tag>/<slug>.md symlinks back to the posts
  *   ~/images/<ig-file>/  one directory per src/_data/ig-*.yml gallery
+ *   ~/videos/<name>.mp4    every video in src/static/videos
  *   ~/files/<name>.pdf     every PDF in src/static/files
  *   ~/feed.xml             the Atom feed
  *   ~/.<shell>rc            generated, for the curious
@@ -88,6 +90,27 @@ export function render(data) {
           title: img.description || "",
           date: built,
         });
+      });
+    }
+  }
+
+  /* Videos: src/static/videos, served at /videos/<name>. The folder's page,
+     /videos/, is the library; `play` shows the same thing at the prompt. */
+  const videos = data.localVideos || [];
+  if (videos.length) {
+    const meta = data.videoMeta || {};
+    entries.push({ path: "~/videos", type: "dir", url: "/videos/", library: true, date: newest(videos) });
+    for (const v of videos) {
+      const m = meta[v.name] || {};
+      entries.push({
+        path: `~/videos/${v.name}`,
+        type: "file",
+        url: v.url,
+        video: true,
+        size: v.size,
+        date: v.date,
+        title: m.title || titleOf(v.name),
+        description: m.description || "",
       });
     }
   }

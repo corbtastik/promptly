@@ -1,0 +1,14 @@
+# Titles and descriptions for the videos in src/static/videos, by file name.
+# Any file not listed here gets its name as the title.
+mandelbrot-zoom.mp4:
+  title: Mandelbrot zoom
+  description: A slow dive into the Mandelbrot set. ffmpeg draws every frame.
+game-of-life.mp4:
+  title: Game of life
+  description: Conway's cellular automaton, in promptly's magenta on navy.
+test-pattern.mp4:
+  title: Test pattern
+  description: A moving test card with a counter, for checking playback and seeking.
+color-drift.mp4:
+  title: Color drift
+  description: Slow gradients in the pygmalion colors.

@@ -92,7 +92,7 @@
   const S3_ROOT = "~/s3";
   const S3_TEXT_MAX = 256 * 1024;
   const S3_IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
-  const S3_BINARY = /\.(pdf|zip|gz|tgz|tar|bz2|xz|zst|7z|parquet|avro|orc|arrow|feather|npy|bin|exe|dmg|iso|img|mp4|mov|mkv|avi|webm|mp3|wav|flac|ogg|m4a|woff2?|ttf|otf|so|dylib|dll|class|jar|pyc|db|sqlite|xlsx?|docx?|pptx?|key|numbers|pages)$/i;
+  const S3_BINARY = /\.(pdf|zip|gz|tgz|tar|bz2|xz|zst|7z|parquet|avro|orc|arrow|feather|npy|bin|exe|dmg|iso|img|mkv|avi|mp3|wav|flac|ogg|m4a|woff2?|ttf|otf|so|dylib|dll|class|jar|pyc|db|sqlite|xlsx?|docx?|pptx?|key|numbers|pages)$/i;
   const isS3 = (p) => S3.on && !!p && (p === S3_ROOT || p.startsWith(S3_ROOT + "/"));
   const s3Rel = (p) => (p === S3_ROOT ? "" : p.slice(S3_ROOT.length + 1));
   const s3Url = (rel, extra = "") => `/api/s3/get?path=${encodeURIComponent(rel)}${extra}`;
@@ -136,6 +136,7 @@
           const e = { path, type: "file", size: o.size, date: o.date ? new Date(o.date) : node.date, url: s3Url(rel), s3: true };
           if (S3_IMAGE.test(o.name)) e.image = e.url;
           else if (/\.pdf$/i.test(o.name)) e.pdf = true;
+          else if (VIDEO_EXT.test(o.name)) Object.assign(e, { video: true, title: videoTitle(o.name) });
           else if (S3_BINARY.test(o.name)) e.binary = true;
           else Object.assign(e, { fetchText: true, textUrl: s3Url(rel, `&max=${S3_TEXT_MAX}`) });
           addNode(e);
@@ -252,6 +253,7 @@
     if (isHidden(node)) return "f-dot";
     if (node.path.endsWith(".xml")) return "f-xml";
     if (node.image) return "f-img";
+    if (node.video) return "f-vid";
     return "f-md";
   }
 
@@ -487,8 +489,519 @@
         if (n.nodeType !== 1) continue;
         if (n.matches("figure.pdf")) mountPdf(n);
         n.querySelectorAll("figure.pdf").forEach(mountPdf);
+        if (n.matches(".vlib")) mountLibrary(n);
+        n.querySelectorAll(".vlib").forEach(mountLibrary);
+        if (n.matches(".vplayer")) mountPlayer(n);
+        n.querySelectorAll(".vplayer").forEach(mountPlayer);
       }
   }).observe(session, { childList: true, subtree: true });
+
+  /* ================================================================ *
+   * Videos: a library and a player, after playful
+   *
+   * `play [folder]` shows a folder's videos as a grid: thumbnails, a hover
+   * preview, filter, sort, card size and "continue watching". `play clip.mp4`
+   * (or cat/open) shows the player: seek bar with frame preview, resume,
+   * speed, volume, picture-in-picture, fullscreen and download. It works for
+   * ~/videos (src/static/videos) and any ~/s3 folder. The browser makes the
+   * thumbnails itself, so there's no ffmpeg step and nothing to build.
+   * ================================================================ */
+
+  const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i;
+  const VIDEO_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function fmtTime(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = Math.floor(s % 60);
+    return h ? `${h}:${pad2(m)}:${pad2(sec)}` : `${m}:${pad2(sec)}`;
+  }
+  const videoTitle = (name) => {
+    const t = name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const jget = (key, fallback) => {
+    try {
+      return JSON.parse(store.get(key, "null")) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  /* Where you stopped in each video, by URL: { pos, dur, at, done }. */
+  const watch = jget("watch", {});
+  function saveWatch(key, pos, dur, done = false) {
+    watch[key] = { pos: done ? 0 : pos, dur, at: Date.now(), done };
+    const keys = Object.keys(watch);
+    if (keys.length > 300) keys.sort((a, b) => watch[a].at - watch[b].at).slice(0, keys.length - 300).forEach((k) => delete watch[k]);
+    store.set("watch", JSON.stringify(watch));
+  }
+  const thumbOf = (key) => store.get("vthumb:" + key, "");
+  const durOf = (key) => Number(store.get("vdur:" + key, "")) || (watch[key] && watch[key].dur) || 0;
+
+  function videoInfo(node) {
+    const name = baseOf(node.path);
+    return {
+      node,
+      key: node.url,
+      url: node.url,
+      name,
+      title: node.title || videoTitle(name),
+      description: node.description || "",
+      size: node.size || 0,
+      date: node.date,
+      download: node.s3 ? s3Url(s3Rel(node.path), "&download=1") : node.url,
+    };
+  }
+  const videosIn = (dir) => (dir.children || []).filter((c) => c.video).map(videoInfo);
+
+  /* ---------- thumbnails: a frame from 10% in, drawn by the browser ---------- */
+
+  const thumbJobs = [];
+  const thumbBusy = new Set();
+  let thumbRunning = 0;
+
+  function grabThumb(url) {
+    return new Promise((resolve, reject) => {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      const finish = (fn, x) => {
+        clearTimeout(timer);
+        v.removeAttribute("src");
+        v.load();
+        fn(x);
+      };
+      const timer = setTimeout(() => finish(reject, new Error("timed out")), 20000);
+      v.addEventListener("loadedmetadata", () => {
+        v.currentTime = Math.min(Math.max(v.duration * 0.1, 0.5), Math.max(v.duration - 0.1, 0));
+      }, { once: true });
+      v.addEventListener("seeked", () => {
+        const c = document.createElement("canvas");
+        c.width = 320;
+        c.height = Math.round((320 * v.videoHeight) / (v.videoWidth || 16)) || 180;
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        finish(resolve, { thumb: c.toDataURL("image/jpeg", 0.72), dur: v.duration });
+      }, { once: true });
+      v.addEventListener("error", () => finish(reject, new Error("can't decode")), { once: true });
+      v.src = url;
+    });
+  }
+
+  function wantThumb(info) {
+    if (thumbOf(info.key) || thumbBusy.has(info.key)) return;
+    thumbBusy.add(info.key);
+    thumbJobs.push(info);
+    pumpThumbs();
+  }
+
+  function pumpThumbs() {
+    while (thumbRunning < 2 && thumbJobs.length) {
+      const info = thumbJobs.shift();
+      thumbRunning++;
+      grabThumb(info.url)
+        .then(({ thumb, dur }) => {
+          store.set("vthumb:" + info.key, thumb);
+          store.set("vdur:" + info.key, String(dur));
+          paintCards(info.key, thumb, dur);
+        })
+        .catch(() => paintCards(info.key, "", 0, true))
+        .finally(() => {
+          thumbRunning--;
+          thumbBusy.delete(info.key);
+          pumpThumbs();
+        });
+    }
+  }
+
+  function paintCards(key, thumb, dur, failed = false) {
+    document.querySelectorAll(`.vcard[data-vkey="${CSS.escape(key)}"]`).forEach((card) => {
+      const box = card.querySelector(".vthumb");
+      const wait = box.querySelector(".vthumb-wait");
+      if (thumb) {
+        if (wait) wait.replaceWith(Object.assign(document.createElement("img"), { src: thumb, alt: "" }));
+      } else if (failed && wait) wait.textContent = "no preview";
+      if (dur) box.querySelector(".vdur").textContent = fmtTime(dur);
+    });
+  }
+
+  /* ---------- the library ---------- */
+
+  function vcard(info) {
+    const thumb = thumbOf(info.key);
+    const dur = durOf(info.key);
+    const w = watch[info.key];
+    const pct = w && !w.done && w.dur ? Math.min(100, (w.pos / w.dur) * 100) : 0;
+    return (
+      `<a class="vcard" href="${esc(info.url)}" data-path="${esc(info.node.path)}" data-vkey="${esc(info.key)}">` +
+      `<span class="vthumb">${thumb ? `<img src="${thumb}" alt="">` : '<span class="vthumb-wait">loading…</span>'}` +
+      `<span class="vdur">${dur ? fmtTime(dur) : ""}</span>` +
+      (pct > 1 ? `<span class="vprog"><i style="width:${pct.toFixed(1)}%"></i></span>` : "") +
+      `</span><span class="vtitle">${esc(info.title)}</span>` +
+      `<span class="vsub">${esc(info.name)} · ${humanSize(info.size)} · ${esc(lsDate(info.date))}</span></a>`
+    );
+  }
+
+  const VSORTS = {
+    newest: (a, b) => b.date - a.date,
+    title: (a, b) => a.title.localeCompare(b.title),
+    duration: (a, b) => durOf(b.key) - durOf(a.key),
+    size: (a, b) => b.size - a.size,
+    watched: (a, b) => ((watch[b.key] && watch[b.key].at) || 0) - ((watch[a.key] && watch[a.key].at) || 0),
+  };
+
+  async function mountLibrary(el) {
+    if (el.dataset.ready) return;
+    el.dataset.ready = "1";
+    await FS.ready;
+    await S3.ready;
+    await s3Ensure(el.dataset.dir);
+    const dir = lookup(el.dataset.dir);
+    const items = dir ? videosIn(dir) : [];
+    if (!items.length) {
+      el.innerHTML = `<p class="muted">No videos in ${esc(el.dataset.dir)}.</p>`;
+      return;
+    }
+    const state = {
+      q: "",
+      sort: store.get("vsort", "newest"),
+      reverse: store.get("vsort-rev", "0") === "1",
+      size: Number(store.get("vsize", "240")) || 240,
+    };
+    if (!VSORTS[state.sort]) state.sort = "newest";
+    const total = items.reduce((n, i) => n + i.size, 0);
+    el.style.setProperty("--card", state.size + "px");
+    el.innerHTML =
+      `<div class="vlib-head"><span class="vlib-path">${esc(el.dataset.dir)}</span>` +
+      `<span class="muted">${items.length} video${items.length === 1 ? "" : "s"} · ${humanSize(total)}</span></div>` +
+      `<div class="vlib-tools">` +
+      `<label class="vlib-filter">filter <input type="search" class="vlib-q" placeholder="title or file name" spellcheck="false" autocomplete="off"></label>` +
+      `<span class="vlib-sorts">sort ${Object.keys(VSORTS).map((k) => `<button type="button" data-vsort="${k}">${k}</button>`).join("")}</span>` +
+      `<label class="vlib-zoom">size <input type="range" class="vlib-size" min="160" max="440" step="20" value="${state.size}"></label>` +
+      `</div><div class="vlib-continue" hidden><p class="vlib-label">continue watching</p><div class="vlib-row"></div></div>` +
+      `<p class="vlib-label vlib-count"></p><div class="vlib-grid"></div>`;
+
+    const grid = el.querySelector(".vlib-grid");
+    const cont = el.querySelector(".vlib-continue");
+    const count = el.querySelector(".vlib-count");
+    const draw = () => {
+      const q = state.q.toLowerCase();
+      let shown = items.filter((i) => !q || i.title.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
+      shown.sort(VSORTS[state.sort]);
+      if (state.reverse) shown.reverse();
+      grid.innerHTML = shown.map(vcard).join("") || '<p class="muted">Nothing matches.</p>';
+      count.textContent = q ? `${shown.length} of ${items.length}` : "all videos";
+      const going = items
+        .filter((i) => watch[i.key] && !watch[i.key].done && watch[i.key].pos > 3)
+        .sort(VSORTS.watched)
+        .slice(0, 6);
+      cont.hidden = !!q || !going.length;
+      cont.querySelector(".vlib-row").innerHTML = going.map(vcard).join("");
+      el.querySelectorAll("[data-vsort]").forEach((b) => {
+        const on = b.dataset.vsort === state.sort;
+        b.setAttribute("aria-pressed", String(on));
+        b.textContent = b.dataset.vsort + (on ? (state.reverse ? " ▲" : " ▼") : "");
+      });
+      items.forEach(wantThumb);
+    };
+    el.addEventListener("input", (e) => {
+      if (e.target.matches(".vlib-q")) {
+        state.q = e.target.value.trim();
+        draw();
+      } else if (e.target.matches(".vlib-size")) {
+        state.size = Number(e.target.value);
+        el.style.setProperty("--card", state.size + "px");
+        store.set("vsize", String(state.size));
+      }
+    });
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-vsort]");
+      if (!b) return;
+      if (state.sort === b.dataset.vsort) state.reverse = !state.reverse;
+      else {
+        state.sort = b.dataset.vsort;
+        state.reverse = false;
+      }
+      store.set("vsort", state.sort);
+      store.set("vsort-rev", state.reverse ? "1" : "0");
+      draw();
+    });
+    el.redraw = draw;
+    draw();
+  }
+
+  /* Hover a card for a moment and it plays, muted, like playful. */
+  let previewTimer = null;
+  document.addEventListener("mouseover", (e) => {
+    const card = e.target.closest && e.target.closest(".vcard");
+    if (!card || !finePointer || card.contains(e.relatedTarget)) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      if (!card.matches(":hover") || card.querySelector(".vpreview")) return;
+      const v = Object.assign(document.createElement("video"), { muted: true, loop: true, autoplay: true, playsInline: true, className: "vpreview" });
+      v.src = card.getAttribute("href");
+      card.querySelector(".vthumb").appendChild(v);
+    }, 800);
+  });
+  document.addEventListener("mouseout", (e) => {
+    const card = e.target.closest && e.target.closest(".vcard");
+    if (!card || card.contains(e.relatedTarget)) return;
+    clearTimeout(previewTimer);
+    const v = card.querySelector(".vpreview");
+    if (v) {
+      v.pause();
+      v.remove();
+    }
+  });
+
+  /* ---------- the player ---------- */
+
+  function playerHtml(info, dirPath) {
+    return (
+      `<figure class="vplayer" tabindex="0" data-vkey="${esc(info.key)}" aria-label="${esc(info.title)}">` +
+      `<div class="vp-stage"><video playsinline preload="metadata" src="${esc(info.url)}"></video>` +
+      `<button type="button" class="vp-big" data-vp="play" aria-label="Play">▶</button></div>` +
+      `<div class="vp-seek" aria-label="Seek"><i class="vp-buf"></i><i class="vp-fill"></i><i class="vp-knob"></i>` +
+      `<span class="vp-tip" hidden><canvas width="160" height="90"></canvas><b>0:00</b></span></div>` +
+      `<div class="vp-bar">` +
+      `<button type="button" data-vp="play">[play]</button>` +
+      `<span class="vp-time"><b class="vp-cur">0:00</b> / <span class="vp-dur">${fmtTime(durOf(info.key))}</span></span>` +
+      `<button type="button" data-vp="back" title="Back 10 seconds">[-10s]</button>` +
+      `<button type="button" data-vp="fwd" title="Forward 10 seconds">[+10s]</button>` +
+      `<span class="vp-gap"></span>` +
+      `<button type="button" data-vp="mute" title="Mute">[vol]</button>` +
+      `<input type="range" class="vp-vol" min="0" max="1" step="0.05" value="1" aria-label="Volume">` +
+      `<button type="button" data-vp="speed" title="Speed">[1x]</button>` +
+      (document.pictureInPictureEnabled ? `<button type="button" data-vp="pip" title="Picture in picture">[pip]</button>` : "") +
+      `<button type="button" data-vp="full" title="Fullscreen">[full]</button>` +
+      `<a class="vp-dl" href="${esc(info.download)}" download="${esc(info.name)}">[download]</a>` +
+      `</div><figcaption>` +
+      `<div class="vp-head"><span class="vp-title">${esc(info.title)}</span>` +
+      (dirPath ? `<a class="run" href="#" data-cmd="play ${esc(rel(dirPath))}">[← library]</a>` : "") +
+      `</div>` +
+      (info.description ? `<p class="vp-desc">${esc(info.description)}</p>` : "") +
+      `<p class="vp-info"><span class="vp-len">${fmtTime(durOf(info.key))}</span> · ${humanSize(info.size)} · ${esc(info.node.path)}</p>` +
+      `<p class="vp-resume" hidden></p>` +
+      `<p class="vp-keys">click the video, then: space play · ←/→ 5s (shift 10s) · ↑/↓ volume · 0–9 jump · double-click fullscreen</p>` +
+      `</figcaption></figure>`
+    );
+  }
+
+  function mountPlayer(fig) {
+    if (fig.dataset.ready) return;
+    fig.dataset.ready = "1";
+    const key = fig.dataset.vkey;
+    const v = fig.querySelector("video");
+    const $p = (s) => fig.querySelector(s);
+    const seek = $p(".vp-seek");
+    const tip = $p(".vp-tip");
+    const tipCtx = tip.querySelector("canvas").getContext("2d");
+    const vol = $p(".vp-vol");
+    let lastSave = 0;
+    let scrubbing = false;
+    let peek = null;
+    let peekBusy = false;
+    let peekWant = null;
+
+    v.volume = Number(store.get("vvol", "1"));
+    vol.value = String(v.volume);
+    v.muted = store.get("vmute", "0") === "1";
+
+    const save = (done = false) => {
+      if (v.duration) saveWatch(key, v.currentTime, v.duration, done);
+    };
+    const sync = () => {
+      const d = v.duration || 0;
+      const pct = d ? (v.currentTime / d) * 100 : 0;
+      $p(".vp-fill").style.width = pct + "%";
+      $p(".vp-knob").style.left = pct + "%";
+      $p(".vp-cur").textContent = fmtTime(v.currentTime);
+      if (v.buffered.length && d) $p(".vp-buf").style.width = (v.buffered.end(v.buffered.length - 1) / d) * 100 + "%";
+    };
+    const label = () => {
+      fig.querySelectorAll('[data-vp="play"]').forEach((b) => {
+        if (b.classList.contains("vp-big")) b.hidden = !v.paused;
+        else b.textContent = v.paused ? "[play]" : "[pause]";
+      });
+      $p('[data-vp="mute"]').textContent = v.muted || v.volume === 0 ? "[muted]" : `[vol ${Math.round(v.volume * 100)}%]`;
+      $p('[data-vp="speed"]').textContent = `[${v.playbackRate}x]`;
+      fig.classList.toggle("is-playing", !v.paused);
+    };
+    const jump = (t) => {
+      if (!v.duration) return;
+      v.currentTime = Math.max(0, Math.min(v.duration - 0.05, t));
+      sync();
+    };
+    const timeAt = (clientX) => {
+      const r = seek.getBoundingClientRect();
+      return { t: Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (v.duration || 0), x: clientX - r.left, w: r.width };
+    };
+    const toggle = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+    const full = () => (document.fullscreenElement ? document.exitFullscreen() : fig.requestFullscreen && fig.requestFullscreen().catch(() => {}));
+
+    v.addEventListener("loadedmetadata", () => {
+      $p(".vp-dur").textContent = fmtTime(v.duration);
+      $p(".vp-len").textContent = fmtTime(v.duration);
+      store.set("vdur:" + key, String(v.duration));
+      const w = watch[key];
+      if (w && !w.done && w.pos > 5 && w.pos < v.duration - 5) {
+        v.currentTime = w.pos;
+        const note = $p(".vp-resume");
+        note.hidden = false;
+        note.innerHTML = `Resumed at ${fmtTime(w.pos)}. <button type="button" data-vp="restart">[start over]</button>`;
+      }
+      sync();
+    });
+    v.addEventListener("timeupdate", () => {
+      if (!scrubbing) sync();
+      if (Date.now() - lastSave > 5000) {
+        lastSave = Date.now();
+        save();
+      }
+    });
+    v.addEventListener("progress", sync);
+    v.addEventListener("play", () => {
+      document.querySelectorAll(".vplayer video").forEach((o) => o !== v && o.pause());
+      label();
+    });
+    v.addEventListener("pause", () => {
+      label();
+      save();
+    });
+    v.addEventListener("ended", () => {
+      label();
+      save(true);
+    });
+    v.addEventListener("volumechange", () => {
+      vol.value = String(v.volume);
+      store.set("vvol", String(v.volume));
+      store.set("vmute", v.muted ? "1" : "0");
+      label();
+    });
+    v.addEventListener("ratechange", label);
+    v.addEventListener("error", () => {
+      const note = $p(".vp-resume");
+      note.hidden = false;
+      note.classList.add("err");
+      note.textContent = "This browser can't play this file. Try [download].";
+    });
+    window.addEventListener("pagehide", () => save());
+
+    fig.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-vp]");
+      if (e.target === v) {
+        toggle();
+        fig.focus({ preventScroll: true });
+        return;
+      }
+      if (!b) return;
+      const act = b.dataset.vp;
+      if (act === "play") toggle();
+      else if (act === "back") jump(v.currentTime - 10);
+      else if (act === "fwd") jump(v.currentTime + 10);
+      else if (act === "mute") v.muted = !v.muted;
+      else if (act === "speed") v.playbackRate = VIDEO_SPEEDS[(VIDEO_SPEEDS.indexOf(v.playbackRate) + 1) % VIDEO_SPEEDS.length] || 1;
+      else if (act === "pip") (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(() => {});
+      else if (act === "full") full();
+      else if (act === "restart") {
+        jump(0);
+        $p(".vp-resume").hidden = true;
+      }
+      fig.focus({ preventScroll: true });
+    });
+    fig.addEventListener("dblclick", (e) => {
+      if (e.target === v) full();
+    });
+    vol.addEventListener("input", () => {
+      v.volume = Number(vol.value);
+      v.muted = v.volume === 0;
+    });
+
+    /* The seek bar: drag to scrub; hover to see the time and that frame. */
+    const drawPeek = () => {
+      if (peekBusy || peekWant === null) return;
+      if (!peek) {
+        peek = Object.assign(document.createElement("video"), { muted: true, preload: "auto", playsInline: true });
+        peek.src = v.currentSrc || v.src;
+        peek.addEventListener("seeked", () => {
+          tipCtx.drawImage(peek, 0, 0, 160, 90);
+          peekBusy = false;
+          drawPeek();
+        });
+      }
+      peekBusy = true;
+      const t = peekWant;
+      peekWant = null;
+      try {
+        peek.currentTime = t;
+      } catch {
+        peekBusy = false;
+      }
+    };
+    seek.addEventListener("pointermove", (e) => {
+      if (!v.duration) return;
+      const { t, x, w } = timeAt(e.clientX);
+      tip.hidden = false;
+      tip.style.left = Math.max(82, Math.min(w - 82, x)) + "px";
+      tip.querySelector("b").textContent = fmtTime(t);
+      if (e.pointerType === "mouse") {
+        peekWant = t;
+        drawPeek();
+      }
+      if (scrubbing) {
+        jump(t);
+      }
+    });
+    seek.addEventListener("pointerleave", () => {
+      if (!scrubbing) tip.hidden = true;
+    });
+    seek.addEventListener("pointerdown", (e) => {
+      scrubbing = true;
+      seek.setPointerCapture(e.pointerId);
+      jump(timeAt(e.clientX).t);
+    });
+    seek.addEventListener("pointerup", (e) => {
+      scrubbing = false;
+      seek.releasePointerCapture(e.pointerId);
+      tip.hidden = true;
+      save();
+    });
+
+    fig.addEventListener("keydown", (e) => {
+      if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) return;
+      /* Only keys a command never starts with. Letters go back to the
+         prompt, so typing the next command just works. */
+      const k = e.key;
+      const step = e.shiftKey ? 10 : 5;
+      let handled = true;
+      if (k === " ") toggle();
+      else if (k === "ArrowLeft") jump(v.currentTime - step);
+      else if (k === "ArrowRight") jump(v.currentTime + step);
+      else if (k === "ArrowUp") v.volume = Math.min(1, v.volume + 0.1);
+      else if (k === "ArrowDown") v.volume = Math.max(0, v.volume - 0.1);
+      else if (k === "Home") jump(0);
+      else if (k === "End") jump(v.duration);
+      else if (/^[0-9]$/.test(k)) jump((v.duration || 0) * (Number(k) / 10));
+      else if (k === "Escape" && document.fullscreenElement) handled = false;
+      else {
+        handled = false;
+        if (k.length === 1 || k === "Enter" || k === "Backspace") input.focus({ preventScroll: true });
+      }
+      if (handled) e.preventDefault();
+    });
+
+    label();
+    if (fig.dataset.autoplay) v.play().catch(() => {});
+  }
+
+  /* What `play`, `cat` and `open` print for a video file. */
+  function playVideo(node, io) {
+    const dir = lookup(dirOf(node.path));
+    io.print(playerHtml(videoInfo(node), dir && videosIn(dir).length > 1 ? dir.path : null).replace('<figure class="vplayer"', '<figure class="vplayer" data-autoplay="1"'));
+    return 0;
+  }
 
   /* An image printed in the scrollback, like iTerm's imgcat. Click it for full size. */
   const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i;
@@ -822,6 +1335,11 @@
           if (long) io.print(`<div class="ls-l"><div class="total">total ${kids.length * 8}</div></div>`);
           if (items.length) io.print(render(items));
           if (dir.truncated) io.print('<p class="muted">… the listing stops at 1000 entries.</p>');
+          const vids = dir.children.filter((c) => c.video).length;
+          if (vids && dirArgs.length === 1) {
+            const cmd = rel(dir.path) === "." ? "play" : `play ${rel(dir.path)}`;
+            io.print(`<p class="muted">${vids} video${vids === 1 ? "" : "s"} here. <a class="run" href="#" data-cmd="${esc(cmd)}">${esc(cmd)}</a> to browse them.</p>`);
+          }
         });
         if (targets.length === 1 && dirArgs.length === 1 && dirArgs[0][1].url) {
           io.go(dirArgs[0][1].url, dirArgs[0][1].path === "~" ? null : baseOf(dirArgs[0][1].path));
@@ -881,6 +1399,8 @@
             status = 1;
           } else if (node.image) {
             io.print(imgcat(node.image, node.title));
+          } else if (node.video) {
+            playVideo(node, io);
           } else if (node.pdf) {
             io.print(pdfFigure(node.url, node.path, { size: node.size, download: node.s3 ? s3Url(s3Rel(node.path), "&download=1") : node.url }));
           } else if (node.binary) {
@@ -1077,6 +1597,37 @@
       },
     },
 
+    play: {
+      usage: "play [folder | video]",
+      desc: "browse a folder of videos, or play one",
+      man:
+        "play            the videos in the folder you're in\n" +
+        "play ~/videos   a folder's videos: thumbnails, filter, sort and size;\n" +
+        "                hover a card to preview it, click it to play\n" +
+        "play clip.mp4   the player (cat and open do the same)\n\n" +
+        "The player remembers where you stopped. Click the video, then:\n" +
+        "space play/pause, ←/→ 5 seconds (shift for 10), ↑/↓ volume,\n" +
+        "0-9 jump to 0%-90%, Home/End the start or end. Double-click for\n" +
+        "fullscreen. Any other key goes back to the prompt.\n\n" +
+        "Videos come from src/static/videos (~/videos) or any ~/s3 folder.\n" +
+        "mp4, m4v, webm, mov and ogv play when the browser can decode them.",
+      run(args, io) {
+        const arg = args[0] || ".";
+        const path = resolve(arg);
+        const node = follow(lookup(path));
+        if (!node) return io.err(`play: ${arg}: No such file or directory`);
+        if (node.denied) return io.err(`play: ${arg}: ${node.denied}`);
+        if (node.type === "dir") {
+          if (!videosIn(node).length) return io.err(`play: no videos in ${node.path}`);
+          io.print(`<section class="vlib" data-dir="${esc(node.path)}"></section>`);
+          if (node.url && args.length <= 1) io.go(node.url, "Videos");
+          return 0;
+        }
+        if (!node.video) return io.err(`play: ${arg}: not a video`);
+        return playVideo(node, io);
+      },
+    },
+
     posts: {
       usage: "posts",
       desc: "a table of posts: title, summary and date",
@@ -1243,6 +1794,7 @@
           io.print(imgcat(node.image, node.title));
           return 0;
         }
+        if (node.video) return playVideo(node, io);
         if (node.pdf) {
           io.print(pdfFigure(node.url, node.path, { size: node.size, download: node.s3 ? s3Url(s3Rel(node.path), "&download=1") : node.url }));
           return 0;
@@ -1692,6 +2244,8 @@
   function commandFor(path) {
     const node = lookup(path);
     if (!node) return null;
+    if (node.library) return rel(path) === "." ? "play" : `cd ${rel(path)} && play`;
+    if (node.video) return `play ${rel(path)}`;
     if (node.type === "dir") {
       const hasFiles = node.children.some((c) => c.type !== "dir");
       const where = rel(path);
@@ -1996,7 +2550,7 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target.closest && e.target.closest("input, textarea, [contenteditable], th[aria-sort], .ig, .pdf")) return;
+    if (e.target.closest && e.target.closest("input, textarea, [contenteditable], th[aria-sort], .ig, .pdf, .vplayer, .vlib")) return;
     if (e.key.length === 1 || e.key === "ArrowUp" || e.key === "Tab" && e.target === document.body) {
       input.focus({ preventScroll: true });
     }
@@ -2008,7 +2562,7 @@
       restartSession();
       return;
     }
-    if (e.target.closest("a, button, th[aria-sort], .ig, .imgcat, .pdf, iframe")) return;
+    if (e.target.closest("a, button, input, th[aria-sort], .ig, .imgcat, .pdf, .vplayer, .vlib, iframe")) return;
     const sel = window.getSelection();
     if (sel && String(sel).length) return;
     input.focus({ preventScroll: true });
@@ -2252,6 +2806,8 @@
     }
 
     session.querySelectorAll("figure.pdf").forEach(mountPdf);
+    session.querySelectorAll(".vlib").forEach(mountLibrary);
+    session.querySelectorAll(".vplayer").forEach(mountPlayer);
     history.replaceState({ shell: true }, "", location.href);
     syncThemeColor();
     FS.ready.then(() => setTimeout(() => loadThemes().then((d) => (themeIds = d.list.map((t) => t.id))).catch(() => {}), 300));

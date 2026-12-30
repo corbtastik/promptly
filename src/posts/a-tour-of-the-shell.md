@@ -28,6 +28,7 @@ The shell here is small, but it tries to behave like the shell on a Mac. This is
 | `find <words>` | search names, titles, tags and contents; `search` works too |
 | `find [path] [-name glob]` | the classic find: list files by name |
 | `posts` | a table of every post: title, summary and date |
+| `play [folder \| video]` | browse a folder of videos, or play one |
 | `tags [tag]` | a table of every tag and the posts and pages that carry it |
 | `settings` | a table of the site settings: name, value and what each is for |
 
