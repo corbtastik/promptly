@@ -95,7 +95,8 @@ and a `permalink`. `about.md` shows how.
 
 ## Settings
 
-Settings live in `settings.yml` at the project root.
+Settings live in `settings.yml` at the project root. Run `settings` in the shell to
+see them all.
 
 | Key | What it sets |
 |-----|--------------|
@@ -106,6 +107,7 @@ Settings live in `settings.yml` at the project root.
 | `motd` | lines under the banner; text in backticks becomes a clickable command |
 | `theme` | the default color theme (run `theme` to list all 75) |
 | `mode` | `dark`, `light` or `auto` (follow the OS) |
+| `zoom` | `true` starts the window filling the browser, as if the green light were on |
 | `tabs` | the tab bar; each tab has a `path` in the shell and a `url` |
 | `font` | the font stack and an optional Google Fonts URL |
 | `url` | the site's address, used in the feed |
@@ -115,13 +117,15 @@ Settings live in `settings.yml` at the project root.
 Run `help` to list them all and `man <command>` to learn one:
 
 `ls cd pwd cat head wc grep find tree open history clear echo date whoami hostname
-uname uptime alias theme mode posts tags neofetch exit`
+uname uptime alias theme mode posts tags settings neofetch exit`
 
 The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` and
 `!n`, `$VARS` and `*` globs. To change folders, use `cd`.
 
 - `posts` draws a table of every post: title, summary and date.
 - `tags` draws a table of every tag and the posts that carry it.
+- `settings` draws `settings.yml` as a table: each setting, its value and what it
+  is for. The summary is the comment after the key in `settings.yml`.
 - `find <words>` searches the whole blog. It looks at names, titles, tags,
   descriptions and contents. Case doesn't matter, and every word must match. Quote
   a phrase to match it whole. Name and title hits come first. `find ~/posts theme`
@@ -135,7 +139,8 @@ list), and `Ctrl+L`, `Ctrl+C`, `Ctrl+D`, `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`,
 
 The traffic lights work. Red opens a new session at the home page. Yellow flips
 between dark and light. Green zooms the window to fill the browser. A double-click
-on the title bar zooms too.
+on the title bar zooms too. The window starts zoomed; set `zoom: false` in
+`settings.yml` to start it as a window. The browser remembers the last choice.
 
 ## Themes
 

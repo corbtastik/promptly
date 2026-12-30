@@ -466,10 +466,12 @@
   /* ---------- ASCII tables, for `posts` and `tags` ----------
      groups: arrays of rows, with a rule between groups. A cell is [text, html]:
      the text sets the width and the html is drawn. A null html means plain
-     text. opts.right lists right-aligned columns. opts.wrap names one column
-     that wraps to fit the screen; its cells must be plain text. */
+     text. opts.right lists right-aligned columns. opts.wrap lists the columns
+     that wrap to fit the screen; their cells are plain text, and a newline in
+     one starts a new line. */
 
   function wrapText(text, width) {
+    if (text.includes("\n")) return text.split("\n").flatMap((t) => wrapText(t, width));
     const lines = [];
     let cur = "";
     for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -488,12 +490,17 @@
     return lines;
   }
 
-  function asciiTable(head, groups, { right = [], wrap = -1 } = {}) {
+  function asciiTable(head, groups, { right = [], wrap = [] } = {}) {
     const rows = groups.flat();
-    const widths = head.map((h, c) => Math.max(h.length, ...rows.map((r) => r[c][0].length)));
-    if (wrap >= 0) {
-      const fixed = widths.reduce((n, w, c) => (c === wrap ? n : n + w), 0) + 3 * head.length + 1;
-      widths[wrap] = Math.min(widths[wrap], Math.max(head[wrap].length, 20, size().cols - fixed));
+    const longest = (t) => Math.max(...t.split("\n").map((l) => l.length));
+    const widths = head.map((h, c) => Math.max(h.length, ...rows.map((r) => longest(r[c][0]))));
+    if (wrap.length) {
+      /* Share what the fixed columns leave between the wrapping ones, in
+         proportion to how wide each wants to be. */
+      const fixed = widths.reduce((n, w, c) => (wrap.includes(c) ? n : n + w), 0) + 3 * head.length + 1;
+      const room = size().cols - fixed;
+      const want = wrap.reduce((n, c) => n + widths[c], 0);
+      if (want > room) for (const c of wrap) widths[c] = Math.max(head[c].length, 16, Math.floor((room * widths[c]) / want));
     }
     const rule = `<span class="muted">+${widths.map((w) => "-".repeat(w + 2)).join("+")}+</span>`;
     const bar = `<span class="muted">|</span>`;
@@ -503,7 +510,7 @@
     };
     /* One row can take several lines when its wrapped cell does. */
     const draw = (r) => {
-      const cols = r.map(([text, html], c) => (c === wrap ? wrapText(text, widths[c]).map((t) => [t, esc(t)]) : [[text, html ?? esc(text)]]));
+      const cols = r.map(([text, html], c) => (wrap.includes(c) ? wrapText(text, widths[c]).map((t) => [t, esc(t)]) : [[text, html ?? esc(text)]]));
       const height = Math.max(...cols.map((l) => l.length));
       const out = [];
       for (let i = 0; i < height; i++) out.push(bar + cols.map((l, c) => cell(...(l[i] || ["", ""]), c)).join(bar) + bar);
@@ -853,8 +860,38 @@
             [lsDate(n.date), `<span class="muted">${lsDate(n.date)}</span>`],
           ];
         });
-        io.print(asciiTable(["TITLE", "SUMMARY", "DATE"], [rows], { wrap: 1 }));
+        io.print(asciiTable(["TITLE", "SUMMARY", "DATE"], [rows], { wrap: [1] }));
         io.print(`<p class="muted">${posts.length} post${posts.length === 1 ? "" : "s"}.</p>`);
+        return 0;
+      },
+    },
+
+    settings: {
+      usage: "settings [key ...]",
+      desc: "a table of the site's settings",
+      man: "Draws settings.yml as a table: each setting, its value and what it is\nfor. Name keys to show only those. To change one, edit settings.yml at\nthe project root and rebuild.",
+      async run(args, io) {
+        let list;
+        try {
+          const r = await fetch("/settings.json");
+          if (!r.ok) throw new Error(String(r.status));
+          list = await r.json();
+        } catch {
+          return io.err("settings: couldn't read /settings.json");
+        }
+        if (args.length) {
+          const want = args.map((a) => a.toLowerCase());
+          want.filter((w) => !list.some((s) => s.key.toLowerCase() === w)).forEach((m) => io.err(`settings: no such setting: ${m}`));
+          list = list.filter((s) => want.includes(s.key.toLowerCase()));
+          if (!list.length) return 1;
+        }
+        const rows = list.map((s) => [
+          [s.key, `<span class="c-yel">${esc(s.key)}</span>`],
+          [s.value, null],
+          [s.summary, null],
+        ]);
+        io.print(asciiTable(["SETTING", "VALUE", "SUMMARY"], rows.map((r) => [r]), { wrap: [1, 2] }));
+        io.print('<p class="muted">Edit settings.yml at the project root, then rebuild.</p>');
         return 0;
       },
     },

@@ -1,38 +1,40 @@
 # promptly settings
 # Everything the site is configurable by lives here. Templates see it as `site`.
+# The comment after each top-level key is its summary in the `settings` command.
 
-title: promptly                # the blog title: window title bar, browser tab, feed
-description: A blog that looks and works like a terminal. Type `help` to get started.
-url: https://promptly-blog.web.app # absolute URL, used in the feed
-author: Corbs
-lang: en
+title: promptly                     # the blog title: window title bar, browser tab, feed
+description: A blog that looks and works like a terminal. Type `help` to get started. # the site summary, used in the feed and meta tags
+url: https://promptly-blog.web.app  # the site's address, used for links in the feed
+author: Corbs                       # the author named in the feed
+lang: en                            # the page language, for browsers and screen readers
 
 # The prompt: user@host:path|⇒
-user: corbs                     # also the owner in `ls -l`, and `whoami`
-host: promptly                  # also `hostname` and `uname -a`
-home: /Users/corbs              # what `pwd` prints for ~
-shell: sh                       # name in errors, `help`, `neofetch` and $SHELL
-shellVersion: ""                # optional, shown after the name
+user: corbs                         # the user in the prompt; also the owner in `ls -l` and `whoami`
+host: promptly                      # the host in the prompt; also `hostname` and `uname -a`
+home: /Users/corbs                  # the folder `pwd` prints for ~
+shell: sh                           # the shell name in errors, `help`, `neofetch` and $SHELL
+shellVersion: ""                    # an optional version shown after the shell name
 
 # Home page banner (any figlet font) and message of the day.
 # Text in backticks becomes a clickable command.
-banner: promptly
-bannerFont: ANSI Shadow
-motd:
+banner: promptly                    # the big text on the home page
+bannerFont: ANSI Shadow             # the figlet font the banner is drawn in
+motd:                               # the welcome lines under the banner; backticks make commands
   - "Welcome. This blog is a shell: type a command, or just click things."
   - "Try `help`, `ls`, `cat demo.md`, `tree`, `grep eleventy` or `theme`."
 
-font:
+font:                               # the typeface, and where to load it from
   family: '"JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace'
   googleFonts: https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap
 
 # Default color theme and mode. Themes: src/_data/terminalThemes.json,
 # plus solo's palettes in src/_data/palettes.json.
-theme: pygmalion               # run `theme` in the shell to see all 75
-mode: dark                     # dark, light, or auto (follow the OS)
+theme: pygmalion                    # the default color theme; run `theme` to see all 75
+mode: dark                          # the default mode: dark, light, or auto (follow the OS)
+zoom: true                          # start with the window filling the browser (the green light)
 
 # The tab bar: a path in the shell, and the page it opens
-tabs:
+tabs:                               # the tab bar: each tab's label and the page it opens
   - { label: "~", path: "~", url: / }
   - { label: "~/posts", path: "~/posts", url: /posts/ }
   - { label: "~/tags", path: "~/tags", url: /tags/ }

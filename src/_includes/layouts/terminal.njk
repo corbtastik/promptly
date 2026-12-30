@@ -1,7 +1,7 @@
 {%- from "partials/macros.njk" import prompt with context -%}
 {%- set pageTitle = (title + " · " + site.title) if title else site.title -%}
 <!DOCTYPE html>
-<html lang="{{ site.lang }}" data-theme="{{ site.theme }}"{% if site.mode == "dark" or site.mode == "light" %} data-mode="{{ site.mode }}"{% endif %}>
+<html lang="{{ site.lang }}" data-theme="{{ site.theme }}"{% if site.mode == "dark" or site.mode == "light" %} data-mode="{{ site.mode }}"{% endif %}{% if site.zoom %} class="zoomed"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,7 +25,10 @@
       try {
         t = localStorage.getItem("shell:theme");
         m = localStorage.getItem("shell:mode");
-        if (localStorage.getItem("shell:zoom") === "1") d.classList.add("zoomed");
+        /* The green light's last choice wins; otherwise settings.yml's zoom. */
+        var z = localStorage.getItem("shell:zoom");
+        if (z === "1") d.classList.add("zoomed");
+        if (z === "0") d.classList.remove("zoomed");
       } catch (e) {}
       if (t && ids.indexOf(t) >= 0) d.dataset.theme = t;
       if (m !== "dark" && m !== "light" && m !== "auto") m = "{{ site.mode or "dark" }}";
