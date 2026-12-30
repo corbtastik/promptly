@@ -39,7 +39,24 @@ export function lsDate(date) {
   return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, " ")}  ${d.getUTCFullYear()}`;
 }
 
-export default function (eleventyConfig) {
+export default async function (eleventyConfig) {
+  /* ---------------------------------------------------------------- *
+   * S3 browser extension (extensions/s3): a read-only S3 proxy on the
+   * dev server, so the shell can mount ~/s3. Off for builds and deploys,
+   * and off unless .env names an endpoint, user and password.
+   * ---------------------------------------------------------------- */
+  if (process.env.ELEVENTY_RUN_MODE === "serve") {
+    try {
+      process.loadEnvFile(".env");
+    } catch {}
+    const { s3Config, s3Middleware } = await import("./extensions/s3/middleware.ts");
+    const s3 = s3Config();
+    if (s3) {
+      eleventyConfig.setServerOptions({ middleware: [s3Middleware(s3)] });
+      console.log(`[promptly] S3 browser on: ${new URL(s3.endpoint).host} as ${s3.username.slice(0, 3)}…, mounted at ~/s3`);
+    }
+  }
+
   /* ---------------------------------------------------------------- *
    * Settings: settings.yml at the project root, seen by templates as `site`.
    * ---------------------------------------------------------------- */

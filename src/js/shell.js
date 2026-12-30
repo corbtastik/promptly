@@ -79,6 +79,95 @@
     })
     .catch(() => {});
 
+  /* ================================================================ *
+   * S3 browser extension (extensions/s3)
+   *
+   * When the dev server runs the S3 proxy, ~/s3 holds the buckets its
+   * user can see. Folders load on first use: before a command runs, every
+   * ~/s3 path it names is listed, so the commands below stay synchronous.
+   * On the static site /api/s3/status is a 404 and none of this appears.
+   * ================================================================ */
+
+  const S3 = { on: false, endpoint: "", user: "" };
+  const S3_ROOT = "~/s3";
+  const S3_TEXT_MAX = 256 * 1024;
+  const S3_IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
+  const S3_BINARY = /\.(pdf|zip|gz|tgz|tar|bz2|xz|zst|7z|parquet|avro|orc|arrow|feather|npy|bin|exe|dmg|iso|img|mp4|mov|mkv|avi|webm|mp3|wav|flac|ogg|m4a|woff2?|ttf|otf|so|dylib|dll|class|jar|pyc|db|sqlite|xlsx?|docx?|pptx?|key|numbers|pages)$/i;
+  const isS3 = (p) => S3.on && !!p && (p === S3_ROOT || p.startsWith(S3_ROOT + "/"));
+  const s3Rel = (p) => (p === S3_ROOT ? "" : p.slice(S3_ROOT.length + 1));
+  const s3Url = (rel, extra = "") => `/api/s3/get?path=${encodeURIComponent(rel)}${extra}`;
+
+  function addNode(e) {
+    e.children = [];
+    FS.nodes.set(e.path, e);
+    const parent = FS.nodes.get(dirOf(e.path));
+    if (parent && !parent.children.includes(e)) parent.children.push(e);
+    return e;
+  }
+
+  S3.ready = FS.ready.then(async () => {
+    try {
+      const r = await fetch("/api/s3/status");
+      if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return;
+      const st = await r.json();
+      if (!st.ok || !FS.loaded) return;
+      Object.assign(S3, { on: true, endpoint: st.endpoint, user: st.user });
+      addNode({ path: S3_ROOT, type: "dir", date: new Date(), s3: true });
+    } catch {}
+  });
+
+  /** List one ~/s3 folder into the filesystem, once. */
+  function s3Load(node) {
+    if (!node.loading) {
+      node.loading = (async () => {
+        const r = await fetch(`/api/s3/ls?path=${encodeURIComponent(s3Rel(node.path))}`);
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          node.denied = body.message || "Input/output error";
+          return;
+        }
+        for (const d of body.dirs || []) {
+          if (!FS.nodes.has(`${node.path}/${d.name}`)) addNode({ path: `${node.path}/${d.name}`, type: "dir", date: d.date ? new Date(d.date) : node.date, s3: true });
+        }
+        for (const o of body.files || []) {
+          const path = `${node.path}/${o.name}`;
+          if (FS.nodes.has(path)) continue;
+          const rel = s3Rel(path);
+          const e = { path, type: "file", size: o.size, date: o.date ? new Date(o.date) : node.date, url: s3Url(rel), s3: true };
+          if (S3_IMAGE.test(o.name)) e.image = e.url;
+          else if (S3_BINARY.test(o.name)) e.binary = true;
+          else Object.assign(e, { fetchText: true, textUrl: s3Url(rel, `&max=${S3_TEXT_MAX}`) });
+          addNode(e);
+        }
+        node.truncated = !!body.truncated;
+      })().catch(() => {
+        node.loading = null; // a network error: try again next time
+        node.denied = "Input/output error";
+      });
+    }
+    return node.loading;
+  }
+
+  /** List every ~/s3 folder on the way to `path`, and `path` itself. */
+  async function s3Ensure(path) {
+    if (!isS3(path)) return;
+    let node = FS.nodes.get(S3_ROOT);
+    await s3Load(node);
+    for (const part of s3Rel(path).split("/").filter(Boolean)) {
+      if (node.denied) return;
+      node = FS.nodes.get(`${node.path}/${part}`);
+      if (!node || node.type !== "dir") return;
+      await s3Load(node);
+    }
+  }
+
+  /** Before a command runs: load the ~/s3 folders its arguments name. */
+  async function s3Prepare(args) {
+    if (!S3.on) return;
+    const paths = [cwd, ...args.filter((a) => a && !a.startsWith("-")).map((a) => resolve(a === "-" ? oldCwd : a))];
+    for (const p of paths) await s3Ensure(p);
+  }
+
   /**
    * Resolve a path typed at the prompt to a virtual path ("~/posts/x.md").
    * Returns null for anything outside the home directory.
@@ -189,7 +278,7 @@
     } else {
       perm = "-rw-r--r--";
       ln = 1;
-      size = node.image ? "-" : humanSize(node.size || 0);
+      size = node.image && !node.s3 ? "-" : humanSize(node.size || 0);
       note = esc(node.title || "");
     }
     return (
@@ -304,7 +393,7 @@
   /** The text a file holds: its markdown, or for fetched files the raw body. */
   async function textOf(node) {
     if (node.text != null) return node.text;
-    if (node.fetchText && node.url) return fetchText(node.url);
+    if (node.fetchText && node.url) return fetchText(node.textUrl || node.url);
     return "";
   }
 
@@ -577,6 +666,9 @@
           if (!node) {
             io.err(`ls: ${arg}: No such file or directory`);
             status = 1;
+          } else if (node.denied) {
+            io.err(`ls: ${arg}: ${node.denied}`);
+            status = 1;
           } else if (node.type === "dir") dirArgs.push([arg, node]);
           else fileArgs.push([arg, node]);
         }
@@ -596,6 +688,7 @@
           if (dirArgs.length + fileArgs.length > 1) io.print(`<p>${i || fileArgs.length ? "<br>" : ""}${esc(arg)}:</p>`);
           if (long) io.print(`<div class="ls-l"><div class="total">total ${kids.length * 8}</div></div>`);
           if (items.length) io.print(render(items));
+          if (dir.truncated) io.print('<p class="muted">… the listing stops at 1000 entries.</p>');
         });
         if (targets.length === 1 && dirArgs.length === 1 && dirArgs[0][1].url) {
           io.go(dirArgs[0][1].url, dirArgs[0][1].path === "~" ? null : baseOf(dirArgs[0][1].path));
@@ -615,6 +708,7 @@
         const node = lookup(path);
         if (!node) return io.err(`cd: no such file or directory: ${arg}`);
         if (node.type !== "dir") return io.err(`cd: not a directory: ${arg}`);
+        if (node.denied) return io.err(`cd: permission denied: ${arg}`);
         if (args[0] === "-") io.print(esc(path));
         oldCwd = cwd;
         setCwd(path);
@@ -654,9 +748,17 @@
             status = 1;
           } else if (node.image) {
             io.print(imgcat(node.image, node.title));
+          } else if (node.binary) {
+            io.err(`cat: ${arg}: binary file (${humanSize(node.size || 0)}); open it to download`);
           } else if (node.fetchText || !node.url) {
             try {
               const text = await textOf(node);
+              if (node.s3 && text.includes("\u0000")) {
+                node.binary = true;
+                io.err(`cat: ${arg}: binary file (${humanSize(node.size || 0)}); open it to download`);
+                continue;
+              }
+              if (node.s3 && node.size > S3_TEXT_MAX) io.print(`<p class="muted">The first ${humanSize(S3_TEXT_MAX)} of ${humanSize(node.size)}:</p>`);
               const lines = text.split("\n");
               const clip = lines.length > 80;
               io.print(`<pre class="text">${esc(lines.slice(0, 80).join("\n"))}</pre>`);
@@ -866,6 +968,23 @@
       },
     },
 
+    s3: {
+      get hidden() {
+        return !S3.on;
+      },
+      usage: "s3",
+      desc: "the S3 browser: where ~/s3 points",
+      man: "The S3 browser extension. On the dev server, with S3_ENDPOINT,\nS3_USERNAME and S3_PASSWORD in .env, ~/s3 holds every bucket that user\ncan list. cd, ls, cat, head, wc, tree and find work there. cat prints\ntext and images; open downloads a file. It is read-only, and the S3\nserver's policies decide what you see.",
+      run(args, io) {
+        if (!S3.on) return io.err("s3: the S3 browser is off. It runs on the dev server when .env sets S3_ENDPOINT, S3_USERNAME and S3_PASSWORD.");
+        io.print(
+          `<p>Connected to <span class="c-cy">${esc(S3.endpoint)}</span> as <span class="c-yel">${esc(S3.user)}</span>. Read-only.</p>` +
+            `<p>Browse it with <a class="run" href="#" data-cmd="cd ~/s3 &amp;&amp; ls -l">cd ~/s3 &amp;&amp; ls -l</a>.</p>`,
+        );
+        return 0;
+      },
+    },
+
     settings: {
       usage: "settings [key ...]",
       desc: "a table of the site's settings",
@@ -988,6 +1107,17 @@
           io.print(imgcat(node.image, node.title));
           return 0;
         }
+        if (node.s3 && node.type === "file") {
+          const a = document.createElement("a");
+          a.href = s3Url(s3Rel(node.path), "&download=1");
+          a.download = baseOf(node.path);
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          io.print(`<p class="muted">Downloading ${esc(baseOf(node.path))} (${humanSize(node.size || 0)})…</p>`);
+          return 0;
+        }
+        if (node.type === "dir" && node.s3) return io.err(`${arg} is a folder. Use cd ${arg}.`);
         if (!node.url) return io.err(`No application knows how to open ${arg}.`);
         location.href = node.url;
         return 0;
@@ -1332,6 +1462,7 @@
       args = [...aArgs, ...args];
     }
     const cmd = COMMANDS[name];
+    await s3Prepare(args);
     if (cmd) return (await cmd.run(args, io)) ?? 0;
     /* No auto-cd: a directory name alone doesn't move you. cd does. */
     const node = lookup(resolve(name));
@@ -1375,6 +1506,7 @@
 
     setBusy(true);
     await FS.ready;
+    await S3.ready;
     const ctx = { url: null, title: null, file: null };
     const io = makeIO(out, ctx);
     try {
@@ -1655,7 +1787,11 @@
       submit(v);
     } else if (e.key === "Tab") {
       e.preventDefault();
-      complete();
+      const word = (input.value.slice(0, input.selectionStart ?? input.value.length).match(/(\S*)$/) || ["", ""])[1];
+      const dirPart = word.slice(0, word.lastIndexOf("/") + 1);
+      const path = resolve(dirPart || ".", cwd);
+      if (isS3(path)) s3Ensure(path).then(complete);
+      else complete();
       return;
     } else if (e.key === "ArrowUp" || (ctrl && e.key === "p")) {
       e.preventDefault();

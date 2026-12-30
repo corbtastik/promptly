@@ -78,6 +78,8 @@ src/
 └── static/             copied to the site root
 ```
 
+`extensions/s3/` holds the S3 browser extension. See below.
+
 ## Writing a post
 
 ```yaml
@@ -195,6 +197,47 @@ The [demo page](https://promptly-blog.web.app/demo/) shows all of these:
   4:3, 3:4, 16:9 and 9:16 boxes such as `is-256-by-144`.
 - Video embeds. `{% video %}` reads `src/_data/videos.yml`. `{% video "talks" %}`
   reads another file.
+
+## S3 browser extension
+
+The S3 browser mounts an S3 API at `~/s3`, so you can browse buckets from the
+shell. It works with AIstor, MinIO and AWS S3. It runs on the dev server only.
+
+Copy `.env.example` to `.env` and fill it in:
+
+```bash
+S3_ENDPOINT=https://s3.example.com   # the S3 API endpoint
+S3_USERNAME=…                        # the user name (access key)
+S3_PASSWORD=…                        # the password (secret key)
+S3_REGION=us-east-1                  # optional
+```
+
+Then run `npm start` and try it:
+
+```bash
+s3                          # where ~/s3 points, and as whom
+cd ~/s3 && ls -l            # the buckets this user can list
+cd my-bucket/logs && ls -lt
+cat report.json             # text prints; images show inline
+open archive.zip            # downloads the file
+```
+
+`cd`, `ls`, `cat`, `head`, `wc`, `tree`, `find` and Tab completion all work in
+`~/s3`. Folders load the first time a command touches them. A listing stops at
+1000 entries, and `cat` prints the first 256K of a text file.
+
+How it keeps the credentials safe:
+
+- The password never reaches the browser. The dev server runs a small proxy,
+  `extensions/s3/middleware.ts`, that signs each request as the `.env` user.
+- The S3 server's own policies decide what you see. A user who can't list a
+  bucket gets `Permission denied`.
+- The proxy is read-only. It only lists and reads.
+- The proxy only answers requests from your own machine.
+- `npm run build` and `npm run deploy` never load it, and `.env` is in
+  `.gitignore`. The deployed site has no `~/s3`.
+
+`npm run typecheck` checks the extension's TypeScript.
 
 ## Deploying
 

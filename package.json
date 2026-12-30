@@ -10,16 +10,20 @@
     "dev": "eleventy --serve",
     "build": "eleventy",
     "clean": "rm -rf _site",
-    "deploy": "firebase deploy --only hosting"
+    "deploy": "firebase deploy --only hosting",
+    "typecheck": "tsc"
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.2",
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@types/node": "^26.6.12",
     "figlet": "^1.8.0",
     "js-yaml": "^4.3.3",
     "markdown-it-anchor": "^9.2.1",
     "markdown-it-deflist": "^3.0.1",
     "markdown-it-footnote": "^4.2.0",
     "markdown-it-task-lists": "^2.1.1",
-    "prismjs": "^1.30.0"
+    "prismjs": "^1.30.0",
+    "typescript": "^7.1.2"
   }
 }
