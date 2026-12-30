@@ -33,6 +33,10 @@ theme: pygmalion                    # the default color theme; run `theme` to se
 mode: dark                          # the default mode: dark, light, or auto (follow the OS)
 zoom: true                          # start with the window filling the browser (the green light)
 
+# Optional extensions. Each is off until set to true here.
+extensions:                         # optional features; each is off until set to true
+  s3: false                         # browse an S3 API at ~/s3 on the dev server (needs .env)
+
 # The tab bar: a path in the shell, and the page it opens
 tabs:                               # the tab bar: each tab's label and the page it opens
   - { label: "~", path: "~", url: / }

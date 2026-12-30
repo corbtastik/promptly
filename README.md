@@ -110,6 +110,7 @@ see them all.
 | `theme` | the default color theme (run `theme` to list all 75) |
 | `mode` | `dark`, `light` or `auto` (follow the OS) |
 | `zoom` | `true` starts the window filling the browser, as if the green light were on |
+| `extensions` | optional features, each off until set to `true`; `s3` is the S3 browser below |
 | `tabs` | the tab bar; each tab has a `path` in the shell and a `url` |
 | `font` | the font stack and an optional Google Fonts URL |
 | `url` | the site's address, used in the feed |
@@ -201,9 +202,15 @@ The [demo page](https://promptly-blog.web.app/demo/) shows all of these:
 ## S3 browser extension
 
 The S3 browser mounts an S3 API at `~/s3`, so you can browse buckets from the
-shell. It works with AIstor, MinIO and AWS S3. It runs on the dev server only.
+shell. It works with AIstor, MinIO and AWS S3. It runs on the dev server only, and
+it is off by default. Turn it on in `settings.yml`:
 
-Copy `.env.example` to `.env` and fill it in:
+```yaml
+extensions:
+  s3: true
+```
+
+Then copy `.env.example` to `.env` and fill it in:
 
 ```bash
 S3_ENDPOINT=https://s3.example.com   # the S3 API endpoint

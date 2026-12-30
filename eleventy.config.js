@@ -42,18 +42,24 @@ export function lsDate(date) {
 export default async function (eleventyConfig) {
   /* ---------------------------------------------------------------- *
    * S3 browser extension (extensions/s3): a read-only S3 proxy on the
-   * dev server, so the shell can mount ~/s3. Off for builds and deploys,
-   * and off unless .env names an endpoint, user and password.
+   * dev server, so the shell can mount ~/s3. Off by default: it runs only
+   * when settings.yml sets extensions.s3: true, on the dev server (never for
+   * builds and deploys), and when .env names an endpoint, user and password.
    * ---------------------------------------------------------------- */
   if (process.env.ELEVENTY_RUN_MODE === "serve") {
-    try {
-      process.loadEnvFile(".env");
-    } catch {}
-    const { s3Config, s3Middleware } = await import("./extensions/s3/middleware.ts");
-    const s3 = s3Config();
-    if (s3) {
-      eleventyConfig.setServerOptions({ middleware: [s3Middleware(s3)] });
-      console.log(`[promptly] S3 browser on: ${new URL(s3.endpoint).host} as ${s3.username.slice(0, 3)}…, mounted at ~/s3`);
+    const enabled = loadYaml(readFileSync("settings.yml", "utf8"))?.extensions?.s3 === true;
+    if (enabled) {
+      try {
+        process.loadEnvFile(".env");
+      } catch {}
+      const { s3Config, s3Middleware } = await import("./extensions/s3/middleware.ts");
+      const s3 = s3Config();
+      if (s3) {
+        eleventyConfig.setServerOptions({ middleware: [s3Middleware(s3)] });
+        console.log(`[promptly] S3 browser on: ${new URL(s3.endpoint).host}, mounted at ~/s3`);
+      } else {
+        console.log("[promptly] S3 browser is enabled, but .env needs S3_ENDPOINT, S3_USERNAME and S3_PASSWORD");
+      }
     }
   }
 

@@ -974,9 +974,9 @@
       },
       usage: "s3",
       desc: "the S3 browser: where ~/s3 points",
-      man: "The S3 browser extension. On the dev server, with S3_ENDPOINT,\nS3_USERNAME and S3_PASSWORD in .env, ~/s3 holds every bucket that user\ncan list. cd, ls, cat, head, wc, tree and find work there. cat prints\ntext and images; open downloads a file. It is read-only, and the S3\nserver's policies decide what you see.",
+      man: "The S3 browser extension. It is off by default. To turn it on, set\nextensions.s3: true in settings.yml and put S3_ENDPOINT, S3_USERNAME and\nS3_PASSWORD in .env. The dev server then mounts ~/s3, which holds every\nbucket that user can list. cd, ls, cat, head, wc, tree and find work there.\ncat prints text and images, and open downloads a file. It is read-only,\nand the S3 server's policies decide what you see.",
       run(args, io) {
-        if (!S3.on) return io.err("s3: the S3 browser is off. It runs on the dev server when .env sets S3_ENDPOINT, S3_USERNAME and S3_PASSWORD.");
+        if (!S3.on) return io.err("s3: the S3 browser is off. To turn it on, set extensions.s3: true in settings.yml, put S3_ENDPOINT, S3_USERNAME and S3_PASSWORD in .env, and run the dev server.");
         io.print(
           `<p>Connected to <span class="c-cy">${esc(S3.endpoint)}</span> as <span class="c-yel">${esc(S3.user)}</span>. Read-only.</p>` +
             `<p>Browse it with <a class="run" href="#" data-cmd="cd ~/s3 &amp;&amp; ls -l">cd ~/s3 &amp;&amp; ls -l</a>.</p>`,
