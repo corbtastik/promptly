@@ -23,6 +23,7 @@
     "markdown-it-deflist": "^3.0.1",
     "markdown-it-footnote": "^4.2.0",
     "markdown-it-task-lists": "^2.1.1",
+    "pdfjs-dist": "^6.5.438",
     "prismjs": "^1.30.0",
     "typescript": "^7.1.2"
   }

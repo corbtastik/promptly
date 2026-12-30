@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 
 /*
  * /fs.json — the virtual filesystem the shell in js/shell.js walks.
@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
  *   ~/posts/<slug>.md      every post
  *   ~/tags/<tag>/<slug>.md symlinks back to the posts
  *   ~/images/<ig-file>/  one directory per src/_data/ig-*.yml gallery
+ *   ~/files/<name>.pdf     every PDF in src/static/files
  *   ~/feed.xml             the Atom feed
  *   ~/.<shell>rc            generated, for the curious
  *
@@ -89,6 +90,19 @@ export function render(data) {
         });
       });
     }
+  }
+
+  /* Files: every PDF in src/static/files, served at /files/<name>. */
+  let pdfs = [];
+  try {
+    pdfs = readdirSync("src/static/files").filter((n) => /\.pdf$/i.test(n)).sort();
+  } catch {}
+  if (pdfs.length) {
+    const stats = pdfs.map((n) => statSync(`src/static/files/${n}`));
+    entries.push({ path: "~/files", type: "dir", date: stats.reduce((d, s) => (s.mtime > d ? s.mtime : d), new Date(0)) });
+    pdfs.forEach((n, i) => {
+      entries.push({ path: `~/files/${n}`, type: "file", url: `/files/${n}`, pdf: true, size: stats[i].size, date: stats[i].mtime, title: "" });
+    });
   }
 
   entries.push({

@@ -438,6 +438,26 @@ Each entry has a `name`, a `src` and a `description`. The `src` is an embed URL.
 YouTube that is `https://youtube.com/embed/<id>`. Pass another data file as an
 argument, the same way the image grid does: {% raw %}`{% video "talks" %}`{% endraw %}.
 
+## PDFs
+
+A PDF opens right in the page. Put the file in `src/static/files/`, then call the
+shortcode with its name:
+
+{% raw %}
+```html Shortcode
+{% pdf "promptly-cheatsheet.pdf" %}
+```
+{% endraw %}
+
+{% pdf "promptly-cheatsheet.pdf" %}
+
+Scroll to turn the pages. `[−]` and `[+]` zoom, and `[download]` saves the file.
+Each page draws as it scrolls into view, so a long PDF opens fast.
+
+Every PDF in `src/static/files/` is also a file in `~/files`. Run
+`cat ~/files/promptly-cheatsheet.pdf` to open it at the prompt. With JavaScript
+off, the viewer is a plain link, and the browser opens the file itself.
+
 ## Author
 
 [corbtastik](https://github.com/corbtastik) built promptly.
@@ -456,12 +476,14 @@ promptly stands on these projects:
 | [Eleventy](https://www.11ty.dev/) | The site generator |
 | [Prism](https://prismjs.com/) | Code highlighting |
 | [figlet.js](https://github.com/patorjk/figlet.js) | The banner on the home page |
+| [PDF.js](https://mozilla.github.io/pdf.js/) | The PDF viewer |
 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | The typeface |
 | [markdown-it](https://github.com/markdown-it/markdown-it) | Markdown, plus the definition list, footnote and task list plugins |
 | [bat](https://github.com/sharkdp/bat) | The idea for the file header on `cat` |
 
 Solo, Eleventy, Prism, figlet.js and markdown-it use the MIT License.
-JetBrains Mono uses the Open Font License. bat uses MIT and Apache 2.0.
+JetBrains Mono uses the Open Font License. bat uses MIT and Apache 2.0. PDF.js uses
+Apache 2.0.
 
 ### License
 

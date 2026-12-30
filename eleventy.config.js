@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import figlet from "figlet";
 import { load as loadYaml } from "js-yaml";
 import markdownItAnchor from "markdown-it-anchor";
@@ -186,6 +186,32 @@ export default async function (eleventyConfig) {
    * Video — solo's `video` shortcode: embeds from src/_data/videos.yml,
    * or another file: {% video "talks" %}
    * ---------------------------------------------------------------- */
+  /* ---------------------------------------------------------------- *
+   * PDFs: {% pdf "guide.pdf" %} shows src/static/files/guide.pdf in place.
+   * js/shell.js draws the pages with PDF.js. With JavaScript off it is a
+   * plain link, and the browser opens the file itself. A full URL works
+   * too, if its server allows cross-origin requests.
+   * ---------------------------------------------------------------- */
+  eleventyConfig.addShortcode("pdf", function (file) {
+    const remote = /^https?:\/\//.test(file);
+    const src = remote ? file : "/files/" + String(file).replace(/^\/?(files\/)?/, "");
+    const label = remote ? file.split("/").pop() : "~" + src;
+    let size = "";
+    if (!remote) {
+      try {
+        size = " · " + humanSize(statSync("src/static" + src).size);
+      } catch {
+        throw new Error(`pdf shortcode: no such file: src/static${src}`);
+      }
+    }
+    return (
+      `<figure class="pdf" data-src="${escapeHtml(src)}">` +
+      `<figcaption><span class="pdf-name">${escapeHtml(label)}</span><span class="pdf-info">PDF${size}</span>` +
+      `<span class="pdf-tools"><a href="${escapeHtml(src)}" download>[download]</a></span></figcaption>` +
+      `<div class="pdf-pages"><p class="pdf-status"><a href="${escapeHtml(src)}">Open ${escapeHtml(label.split("/").pop())}</a></p></div></figure>`
+    );
+  });
+
   eleventyConfig.addShortcode("video", function (name) {
     const videos = (this.ctx && this.ctx[name || "videos"]) || [];
     return videos
@@ -239,6 +265,15 @@ export default async function (eleventyConfig) {
   eleventyConfig.addWatchTarget("src/_includes/css/");
   eleventyConfig.addPassthroughCopy({ "src/static": "." });
   eleventyConfig.addPassthroughCopy("src/js");
+  /* PDF.js, loaded by the shell only when a PDF is shown. */
+  eleventyConfig.addPassthroughCopy({
+    "node_modules/pdfjs-dist/build/pdf.min.mjs": "vendor/pdfjs/pdf.min.mjs",
+    "node_modules/pdfjs-dist/build/pdf.worker.min.mjs": "vendor/pdfjs/pdf.worker.min.mjs",
+    "node_modules/pdfjs-dist/cmaps": "vendor/pdfjs/cmaps",
+    "node_modules/pdfjs-dist/standard_fonts": "vendor/pdfjs/standard_fonts",
+    "node_modules/pdfjs-dist/wasm": "vendor/pdfjs/wasm",
+    "node_modules/pdfjs-dist/LICENSE": "vendor/pdfjs/LICENSE",
+  });
 
   return {
     dir: { input: "src", output: "_site", includes: "_includes", data: "_data" },

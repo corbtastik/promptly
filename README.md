@@ -134,7 +134,8 @@ The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` 
   a phrase to match it whole. Name and title hits come first. `find ~/posts theme`
   searches one folder. `search` does the same thing.
 - `find` with only paths, or with `-name` or `-type`, works like the classic find.
-- `open photo.jpg` shows the photo inline. `open about.md` loads the real page.
+- `open photo.jpg` shows the photo inline, and `cat guide.pdf` shows the PDF.
+  `open about.md` loads the real page.
 
 Keys: `↑` and `↓` for history (kept between visits), `Tab` to complete (twice to
 list), and `Ctrl+L`, `Ctrl+C`, `Ctrl+D`, `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`,
@@ -198,6 +199,21 @@ The [demo page](https://promptly-blog.web.app/demo/) shows all of these:
   4:3, 3:4, 16:9 and 9:16 boxes such as `is-256-by-144`.
 - Video embeds. `{% video %}` reads `src/_data/videos.yml`. `{% video "talks" %}`
   reads another file.
+- PDFs. `{% pdf "guide.pdf" %}` shows `src/static/files/guide.pdf` in the page.
+
+## PDFs
+
+promptly shows PDFs in the page with [PDF.js](https://mozilla.github.io/pdf.js/).
+This works for PDFs in posts and for PDFs in `~/s3`.
+
+- Put a PDF in `src/static/files/`. It's served at `/files/<name>.pdf`, and the
+  shell lists it in `~/files`.
+- In a post, `{% pdf "guide.pdf" %}` shows it in place.
+- At the prompt, `cat ~/files/guide.pdf` or `open ~/files/guide.pdf` shows it.
+- Scroll to turn the pages. `[−]` and `[+]` zoom, and `[download]` saves it.
+
+PDF.js loads only the first time a PDF shows, so other pages stay light. Each page
+draws as it scrolls into view. With JavaScript off, the viewer is a plain link.
 
 ## S3 browser extension
 
@@ -226,6 +242,7 @@ s3                          # where ~/s3 points, and as whom
 cd ~/s3 && ls -l            # the buckets this user can list
 cd my-bucket/logs && ls -lt
 cat report.json             # text prints; images show inline
+cat slides.pdf              # PDFs open in the viewer
 open archive.zip            # downloads the file
 ```
 

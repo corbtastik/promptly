@@ -15,13 +15,13 @@ The shell here is small, but it tries to behave like the shell on a Mac. This is
 | `cd [path]` | change directory; `cd -` goes back, `cd` goes home |
 | `pwd` | print the working directory |
 | `tree [path]` | draw the filesystem |
-| `open <path>` | show an image inline; for a page, load it for real, outside the session |
+| `open <path>` | show an image or PDF inline; for a page, load it for real, outside the session |
 
 ## Reading
 
 | Command | What it does |
 | --- | --- |
-| `cat <file>` | print a post or page (`less` and `more` do the same) |
+| `cat <file>` | print a post or page, or show an image or PDF (`less` and `more` do the same) |
 | `head [-n N] <file>` | the first N lines of the raw markdown |
 | `wc <file>` | lines, words and bytes |
 | `grep [-i] <pattern> [path]` | search posts; it always recurses |

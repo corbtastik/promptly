@@ -135,6 +135,7 @@
           const rel = s3Rel(path);
           const e = { path, type: "file", size: o.size, date: o.date ? new Date(o.date) : node.date, url: s3Url(rel), s3: true };
           if (S3_IMAGE.test(o.name)) e.image = e.url;
+          else if (/\.pdf$/i.test(o.name)) e.pdf = true;
           else if (S3_BINARY.test(o.name)) e.binary = true;
           else Object.assign(e, { fetchText: true, textUrl: s3Url(rel, `&max=${S3_TEXT_MAX}`) });
           addNode(e);
@@ -356,6 +357,138 @@
    * ================================================================ */
 
   const pages = new Map();
+
+  /* ---------- PDFs: drawn in place with PDF.js ----------
+     `cat guide.pdf`, `open guide.pdf` and the {% pdf %} shortcode all make a
+     figure.pdf. A MutationObserver on the scrollback mounts each one. PDF.js
+     loads the first time a PDF shows, and each page draws as it scrolls in. */
+
+  const PDFJS = "/vendor/pdfjs/";
+  const PDF_ZOOM = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
+  let pdfjsLib = null;
+  const pdfs = new WeakMap();
+
+  function loadPdfjs() {
+    if (!pdfjsLib) {
+      pdfjsLib = import(PDFJS + "pdf.min.mjs")
+        .then((lib) => {
+          lib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+          return lib;
+        })
+        .catch((e) => {
+          pdfjsLib = null;
+          throw e;
+        });
+    }
+    return pdfjsLib;
+  }
+
+  /** The viewer's markup. eleventy.config.js's pdf shortcode writes the same. */
+  function pdfFigure(src, label, { size = 0, download = src } = {}) {
+    return (
+      `<figure class="pdf" data-src="${esc(src)}">` +
+      `<figcaption><span class="pdf-name">${esc(label)}</span><span class="pdf-info">PDF${size ? " · " + humanSize(size) : ""}</span>` +
+      `<span class="pdf-tools"><a href="${esc(download)}" download>[download]</a></span></figcaption>` +
+      `<div class="pdf-pages"><p class="pdf-status"><a href="${esc(src)}">Open ${esc(label.split("/").pop())}</a></p></div></figure>`
+    );
+  }
+
+  async function mountPdf(fig) {
+    if (fig.dataset.ready) return;
+    fig.dataset.ready = "1";
+    const pages = fig.querySelector(".pdf-pages");
+    const info = fig.querySelector(".pdf-info");
+    const tools = fig.querySelector(".pdf-tools");
+    pages.tabIndex = 0;
+    pages.innerHTML = '<p class="pdf-status">Loading PDF…</p>';
+    try {
+      const lib = await loadPdfjs();
+      const doc = await lib.getDocument({
+        url: fig.dataset.src,
+        cMapUrl: PDFJS + "cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: PDFJS + "standard_fonts/",
+        wasmUrl: PDFJS + "wasm/",
+      }).promise;
+      const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+      const state = { doc, zoom: 3, visible: new Set(), slots: [] };
+      pdfs.set(fig, state);
+      pages.innerHTML = "";
+      for (let n = 1; n <= doc.numPages; n++) {
+        const slot = document.createElement("div");
+        slot.className = "pdf-page";
+        slot.dataset.page = `${n} / ${doc.numPages}`;
+        slot.style.aspectRatio = `${first.width} / ${first.height}`;
+        slot.n = n;
+        pages.appendChild(slot);
+        state.slots.push(slot);
+      }
+      info.textContent = `${info.textContent} · ${doc.numPages} page${doc.numPages === 1 ? "" : "s"}`;
+      tools.insertAdjacentHTML(
+        "afterbegin",
+        '<button type="button" data-pdf="out" aria-label="Zoom out">[−]</button>' +
+          '<span class="pdf-zoom">100%</span>' +
+          '<button type="button" data-pdf="in" aria-label="Zoom in">[+]</button>',
+      );
+      state.observer = new IntersectionObserver(
+        (entries) => {
+          for (const en of entries) {
+            if (en.isIntersecting) {
+              state.visible.add(en.target);
+              drawPage(state, en.target);
+            } else state.visible.delete(en.target);
+          }
+        },
+        { root: pages, rootMargin: "300px 0px" },
+      );
+      state.slots.forEach((slot) => state.observer.observe(slot));
+    } catch (e) {
+      pages.innerHTML = `<p class="pdf-status err">Couldn't open this PDF (${esc(e.message || e)}). <a href="${esc(fig.dataset.src)}" target="_blank" rel="noopener">Open it in a tab</a>.</p>`;
+    }
+  }
+
+  async function drawPage(state, slot) {
+    const width = Math.round(slot.clientWidth);
+    if (!width || slot.drawn === width) return;
+    slot.drawn = width;
+    if (slot.task) slot.task.cancel();
+    try {
+      const page = await state.doc.getPage(slot.n);
+      const base = page.getViewport({ scale: 1 });
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const viewport = page.getViewport({ scale: (width / base.width) * dpr });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      slot.style.aspectRatio = `${base.width} / ${base.height}`;
+      slot.task = page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport });
+      await slot.task.promise;
+      slot.task = null;
+      slot.replaceChildren(canvas);
+    } catch (e) {
+      if (e && e.name === "RenderingCancelledException") return;
+      slot.drawn = 0;
+    }
+  }
+
+  function zoomPdf(fig, dir) {
+    const state = pdfs.get(fig);
+    if (!state) return;
+    state.zoom = Math.max(0, Math.min(PDF_ZOOM.length - 1, state.zoom + dir));
+    const z = PDF_ZOOM[state.zoom];
+    fig.querySelector(".pdf-zoom").textContent = `${Math.round(z * 100)}%`;
+    state.slots.forEach((slot) => (slot.style.width = `${z * 100}%`));
+    state.visible.forEach((slot) => drawPage(state, slot));
+  }
+
+  new MutationObserver((records) => {
+    for (const r of records)
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches("figure.pdf")) mountPdf(n);
+        n.querySelectorAll("figure.pdf").forEach(mountPdf);
+      }
+  }).observe(session, { childList: true, subtree: true });
 
   /* An image printed in the scrollback, like iTerm's imgcat. Click it for full size. */
   const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i;
@@ -748,6 +881,8 @@
             status = 1;
           } else if (node.image) {
             io.print(imgcat(node.image, node.title));
+          } else if (node.pdf) {
+            io.print(pdfFigure(node.url, node.path, { size: node.size, download: node.s3 ? s3Url(s3Rel(node.path), "&download=1") : node.url }));
           } else if (node.binary) {
             io.err(`cat: ${arg}: binary file (${humanSize(node.size || 0)}); open it to download`);
           } else if (node.fetchText || !node.url) {
@@ -1092,12 +1227,13 @@
 
     open: {
       usage: "open <path | url>",
-      desc: "show an image inline, or load a page for real",
+      desc: "show an image or PDF inline, or load a page for real",
       run(args, io) {
         const arg = args[0];
         if (!arg) return io.err("Usage: open <path | url>");
         if (/^https?:\/\//.test(arg)) {
           if (IMAGE_URL.test(arg)) io.print(imgcat(arg));
+          else if (/\.pdf(\?.*)?$/i.test(arg)) io.print(pdfFigure(arg, arg.split("/").pop().split("?")[0]));
           else window.open(arg, "_blank", "noopener");
           return 0;
         }
@@ -1105,6 +1241,10 @@
         if (!node) return io.err(`The file ${fullPath(resolve(arg) || arg)} does not exist.`);
         if (node.image) {
           io.print(imgcat(node.image, node.title));
+          return 0;
+        }
+        if (node.pdf) {
+          io.print(pdfFigure(node.url, node.path, { size: node.size, download: node.s3 ? s3Url(s3Rel(node.path), "&download=1") : node.url }));
           return 0;
         }
         if (node.s3 && node.type === "file") {
@@ -1856,7 +1996,7 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target.closest && e.target.closest("input, textarea, [contenteditable], th[aria-sort], .ig")) return;
+    if (e.target.closest && e.target.closest("input, textarea, [contenteditable], th[aria-sort], .ig, .pdf")) return;
     if (e.key.length === 1 || e.key === "ArrowUp" || e.key === "Tab" && e.target === document.body) {
       input.focus({ preventScroll: true });
     }
@@ -1868,7 +2008,7 @@
       restartSession();
       return;
     }
-    if (e.target.closest("a, button, th[aria-sort], .ig, .imgcat, iframe")) return;
+    if (e.target.closest("a, button, th[aria-sort], .ig, .imgcat, .pdf, iframe")) return;
     const sel = window.getSelection();
     if (sel && String(sel).length) return;
     input.focus({ preventScroll: true });
@@ -1966,6 +2106,11 @@
    * ================================================================ */
 
   document.addEventListener("click", async (e) => {
+    const pdfBtn = e.target.closest("[data-pdf]");
+    if (pdfBtn) {
+      zoomPdf(pdfBtn.closest("figure.pdf"), pdfBtn.dataset.pdf === "in" ? 1 : -1);
+      return;
+    }
     const igEl = e.target.closest("[data-ig-action]");
     if (igEl && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
       e.preventDefault();
@@ -2106,6 +2251,7 @@
       if (typed) typed.textContent = `cd ${location.pathname}`;
     }
 
+    session.querySelectorAll("figure.pdf").forEach(mountPdf);
     history.replaceState({ shell: true }, "", location.href);
     syncThemeColor();
     FS.ready.then(() => setTimeout(() => loadThemes().then((d) => (themeIds = d.list.map((t) => t.id))).catch(() => {}), 300));
