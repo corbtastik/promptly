@@ -4,6 +4,7 @@ cwd: "~"
 ---
 {%- from "partials/macros.njk" import block, banner with context -%}
 {{ banner("banner") }}
+<p class="build">v{{ build.version }} · built {{ build.date | buildDate }}</p>
 <div class="motd">
 {%- for line in site.motd %}
   <p>{{ line | replace("<", "&lt;") | replace(r/`([^`]+)`/g, "<a class=\"run\" href=\"#\" data-cmd=\"$1\">$1</a>") | safe }}</p>

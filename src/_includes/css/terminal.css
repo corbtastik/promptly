@@ -399,6 +399,7 @@ html:not(.js) .cmd-input { display: none; }
 
 .banner { margin: 0.6em 0 0.4em; }
 
+.build { margin: -0.2em 0 0.6em; color: var(--muted); }
 .motd { margin: 0 0 1em; }
 .motd p { margin: 0; }
 

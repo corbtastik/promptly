@@ -34,6 +34,13 @@ export function humanSize(bytes) {
   return (bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, "") + "M";
 }
 
+/** The build stamp: "Dec 31 2026 17:42 UTC". */
+export function buildDate(date) {
+  const d = new Date(date);
+  const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${d.getUTCFullYear()} ${hm} UTC`;
+}
+
 /** `ls -l` date column: "Dec 29  2026". Always UTC, so build and browser agree. */
 export function lsDate(date) {
   const d = new Date(date);
@@ -68,6 +75,11 @@ export default async function (eleventyConfig) {
    * Settings: settings.yml at the project root, seen by templates as `site`.
    * ---------------------------------------------------------------- */
   eleventyConfig.addGlobalData("site", () => loadYaml(readFileSync("settings.yml", "utf8")));
+  /* The version comes from package.json; the date is when this build ran. */
+  eleventyConfig.addGlobalData("build", () => ({
+    version: JSON.parse(readFileSync("package.json", "utf8")).version,
+    date: new Date(),
+  }));
   eleventyConfig.addWatchTarget("settings.yml");
 
   /* ---------------------------------------------------------------- *
@@ -279,6 +291,7 @@ export default async function (eleventyConfig) {
     return `${day} ${MONTHS[x.getUTCMonth()]} ${String(x.getUTCDate()).padStart(2, " ")} ${x.toISOString().slice(11, 19)}`;
   });
   eleventyConfig.addFilter("isoDate", (d) => new Date(d).toISOString());
+  eleventyConfig.addFilter("buildDate", buildDate);
   eleventyConfig.addFilter("ymd", (d) => new Date(d).toISOString().slice(0, 10));
   eleventyConfig.addFilter("basename", (p) => String(p).split("/").pop());
   eleventyConfig.addFilter("dirname", (p) => String(p).split("/").slice(0, -1).join("/") || "~");

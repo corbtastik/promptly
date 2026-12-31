@@ -72,7 +72,7 @@
 <script type="application/json" id="shell-config">{{ {
   user: site.user, host: site.host, home: site.home, shell: site.shell, shellVersion: site.shellVersion,
   title: site.title, banner: (site.banner | figlet(site.bannerFont)), bannerEffect: (site.bannerEffect or "none"),
-  defaultTheme: site.theme, defaultMode: (site.mode or "dark"), tabs: site.tabs, built: (page.date | isoDate)
+  defaultTheme: site.theme, defaultMode: (site.mode or "dark"), tabs: site.tabs, version: build.version, built: (build.date | buildDate)
 } | json | safe }}</script>
 <script src="/js/shell.js" defer></script>
 </body>

@@ -2023,6 +2023,8 @@
           ["OS", `macOS-ish (${esc(CFG.title)})`],
           ["Host", "a web browser"],
           ["Kernel", "Eleventy 3"],
+          ["Version", `v${esc(CFG.version || "")}`],
+          ["Built", esc(CFG.built || "")],
           ["Uptime", duration(Date.now() - started)],
           ["Posts", String(posts)],
           ["Tags", String(tagCount)],
