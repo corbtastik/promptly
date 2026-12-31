@@ -34,9 +34,7 @@ The shell here is small, but it tries to behave like the shell on a Mac. This is
 
 ## The rest
 
-`help`, `man <cmd>`, `history`, `clear`, `echo`, `date`, `whoami`, `hostname`,
-`uname -a`, `uptime`, `alias`, `neofetch`, `theme [name]`, `mode [dark|light|auto|toggle]`
-and `exit`.
+`help`, `man <cmd>`, `history`, `clear`, `echo`, `uptime`, `alias`, `neofetch`, `theme [name]` and `mode [dark|light|auto|toggle]`.
 You can chain commands with `&&` and `;`.
 
 ## Keys

@@ -120,8 +120,8 @@ see them all.
 
 Run `help` to list them all and `man <command>` to learn one:
 
-`ls cd pwd cat head wc grep find tree open history clear echo date whoami hostname
-uname uptime alias theme mode posts tags settings play neofetch exit`
+`ls cd pwd cat head wc grep find tree open history clear echo uptime alias theme mode
+posts tags settings play neofetch`
 
 The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` and
 `!n`, `$VARS` and `*` globs. To change folders, use `cd`.
@@ -140,7 +140,7 @@ The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` 
   `open about.md` loads the real page.
 
 Keys: `↑` and `↓` for history (kept between visits), `Tab` to complete (twice to
-list), and `Ctrl+L`, `Ctrl+C`, `Ctrl+D`, `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`,
+list), and `Ctrl+L`, `Ctrl+C`, `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`,
 `Ctrl+W`.
 
 The traffic lights work. Red opens a new session at the home page. Yellow flips

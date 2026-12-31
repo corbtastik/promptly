@@ -44,10 +44,24 @@
   const finePointer = matchMedia("(pointer: fine)").matches;
   const started = Date.now();
 
+  /* The title bar clock: "Thu Dec 31 · 9:58 AM", ticking on the minute. */
+  (function clock() {
+    const el = document.getElementById("clock");
+    if (!el) return;
+    const tick = () => {
+      const now = new Date();
+      const day = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(/,/g, "");
+      const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      el.innerHTML = `<span class="clock-day">${day} · </span>${time}`;
+      el.dateTime = now.toISOString();
+      setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+    };
+    tick();
+  })();
+
   let cwd = live.dataset.cwd || "~";
   let oldCwd = cwd;
   let busy = false;
-  let closed = false;
 
   /* ================================================================ *
    * The virtual filesystem
@@ -344,8 +358,8 @@
 
   function setBusy(on) {
     busy = on;
-    live.hidden = on || closed;
-    if (!on && !closed) {
+    live.hidden = on;
+    if (!on) {
       render();
       if (finePointer || document.activeElement === input) input.focus({ preventScroll: true });
     }
@@ -1053,7 +1067,6 @@
     more: "cat",
     bat: "cat",
     cls: "clear",
-    logout: "exit",
     imgcat: "cat",
     dark: "mode dark",
     light: "mode light",
@@ -1852,44 +1865,6 @@
       },
     },
 
-    date: {
-      usage: "date",
-      desc: "print the date and time",
-      run(args, io) {
-        const d = new Date();
-        const tz = d.toLocaleTimeString("en-US", { timeZoneName: "short" }).split(" ").pop();
-        io.print(`${esc(loginDate(d))} ${esc(tz)} ${d.getFullYear()}`);
-        return 0;
-      },
-    },
-
-    whoami: {
-      usage: "whoami",
-      desc: "print your user name",
-      run(args, io) {
-        io.print(esc(CFG.user));
-        return 0;
-      },
-    },
-
-    hostname: {
-      usage: "hostname",
-      desc: "print the host name",
-      run(args, io) {
-        io.print(esc(CFG.host));
-        return 0;
-      },
-    },
-
-    uname: {
-      usage: "uname [-a]",
-      desc: "print system information",
-      run(args, io) {
-        io.print(args.includes("-a") ? `Darwin ${esc(CFG.host)} 25.2.0 Darwin Kernel Version 25.2.0: ${esc(CFG.title)}; built with Eleventy arm64` : "Darwin");
-        return 0;
-      },
-    },
-
     uptime: {
       usage: "uptime",
       desc: "how long this session has run",
@@ -2034,15 +2009,6 @@
       },
     },
 
-    exit: {
-      usage: "exit",
-      desc: "end the session",
-      run() {
-        closeSession();
-        return 0;
-      },
-    },
-
     sudo: {
       hidden: true,
       usage: "sudo",
@@ -2170,7 +2136,6 @@
   }
 
   async function submit(raw, { record = true, push = true } = {}) {
-    if (closed) return;
     let line = raw;
     let bangError = null;
     try {
@@ -2208,7 +2173,6 @@
     } catch (e) {
       io.err(e.message);
     }
-    if (closed) return;
     if (ctx.url) {
       if (push && ctx.url !== location.pathname) history.pushState({ shell: true }, "", ctx.url);
       document.title = ctx.title && ctx.title.includes(CFG.title) ? ctx.title : ctx.title ? `${ctx.title} · ${CFG.title}` : CFG.title;
@@ -2220,7 +2184,7 @@
 
   /** Type a command at the prompt, quickly, then run it. Used for clicks. */
   async function typeAndRun(cmd, opts) {
-    if (busy || closed) return;
+    if (busy) return;
     busy = true;
     input.value = "";
     const step = Math.max(4, Math.min(18, 320 / cmd.length));
@@ -2504,9 +2468,6 @@
       setInput("");
       hIdx = hist.length;
       settle(session.lastElementChild);
-    } else if (ctrl && e.key === "d") {
-      e.preventDefault();
-      if (!v) closeSession();
     } else if (ctrl && e.key === "a") {
       e.preventDefault();
       setInput(v, 0);
@@ -2538,13 +2499,6 @@
   /* Typing anywhere goes to the prompt. */
   document.addEventListener("keydown", (e) => {
     if (e.target === input) return;
-    if (closed) {
-      if (!e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        restartSession();
-      }
-      return;
-    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.closest && e.target.closest("input, textarea, [contenteditable], th[aria-sort], .ig, .pdf, .vplayer, .vlib")) return;
     if (e.key.length === 1 || e.key === "ArrowUp" || e.key === "Tab" && e.target === document.body) {
@@ -2554,10 +2508,6 @@
 
   /* Click the screen to focus the prompt, unless selecting text. */
   screen.addEventListener("click", (e) => {
-    if (closed) {
-      restartSession();
-      return;
-    }
     if (e.target.closest("a, button, input, th[aria-sort], .ig, .imgcat, .pdf, .vplayer, .vlib, iframe")) return;
     const sel = window.getSelection();
     if (sel && String(sel).length) return;
@@ -2697,7 +2647,6 @@
     const a = e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.target === "_blank" || a.hasAttribute("download") || a.origin !== location.origin) return;
-    if (closed) return;
 
     /* In-page anchors (footnotes): scroll within the output they sit in.
        The same post can be in the scrollback twice, so ids repeat. A name
@@ -2736,21 +2685,12 @@
   }
 
   /* ================================================================ *
-   * Session: exit and restart
+   * Session: restart
    * ================================================================ */
 
-  function closeSession() {
-    closed = true;
-    live.hidden = true;
-    input.blur();
-    session.insertAdjacentHTML("beforeend", `<pre class="text completed">\nSaving session...\n...copying shared history...\n...saving history...truncating history files...\n...completed.\n\n[Process completed]</pre>`);
-    screen.scrollTop = screen.scrollHeight;
-  }
-
   /* A new session: a clean screen showing the home page, as a fresh
-     Terminal window would. The red light and any key after `exit` land here. */
+     Terminal window would. The red light lands here. */
   function restartSession() {
-    closed = false;
     session.innerHTML = `<p class="login">Last login: ${esc(loginDate(new Date()))} on ttys00${1 + Math.floor(Math.random() * 8)}</p>`;
     const login = session.firstElementChild;
     oldCwd = cwd;
@@ -2773,7 +2713,7 @@
   window.addEventListener("popstate", async () => {
     await FS.ready;
     const node = FS.byUrl.get(location.pathname);
-    if (!node || closed) {
+    if (!node) {
       location.reload();
       return;
     }

@@ -116,6 +116,11 @@ body {
   text-overflow: ellipsis;
 }
 #title-text { overflow: hidden; text-overflow: ellipsis; }
+#title-text { flex: none; }
+.clock { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.clock:empty { display: none; }
+.clock::before { content: "—"; margin-right: 7px; }
+@media (max-width: 480px) { .clock-day { display: none; } }
 
 .folder {
   flex: none;
@@ -293,7 +298,6 @@ html:not(.js) #cmd { display: none; }
 @keyframes blink { 50% { background: transparent; color: inherit; } }
 @media (prefers-reduced-motion: reduce) { .focused .cursor { animation: none; } }
 
-.completed { color: var(--fg); margin-top: 0.5em; }
 
 /* ---------- ls ---------- */
 

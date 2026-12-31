@@ -47,7 +47,7 @@
         <button type="button" class="light light-min" data-action="mode" aria-label="Toggle dark and light mode" title="toggle dark/light"></button>
         <button type="button" class="light light-zoom" data-action="zoom" aria-label="Zoom window" title="zoom"></button>
       </div>
-      <div class="title"><span class="folder" aria-hidden="true"></span><span id="title-text">{{ site.title }}</span></div>
+      <div class="title"><span class="folder" aria-hidden="true"></span><span id="title-text">{{ site.title }}</span><time class="clock" id="clock"></time></div>
     </header>
     <nav class="tabs" aria-label="Sections" id="tabs">
       {%- for tab in site.tabs %}
