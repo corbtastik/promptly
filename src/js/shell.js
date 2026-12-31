@@ -14,11 +14,15 @@
   const $ = (id) => document.getElementById(id);
   const CFG = JSON.parse($("shell-config").textContent);
   const shellName = () => [CFG.shell, CFG.shellVersion].filter(Boolean).join(" ");
-  const screen = $("screen");
-  const session = $("session");
-  const live = $("live");
-  const input = $("cmd");
-  const view = $("view");
+  /* The focused pane. A split window has two panes, each a whole shell
+     with its own screen, scrollback, prompt and folder; these point at the
+     one that has focus. */
+  let screen = $("screen");
+  let session = $("session");
+  let live = $("live");
+  let input = $("cmd");
+  let view = $("view");
+  const panesEl = $("panes");
   const tabs = $("tabs");
   if (!screen || !live || !input) return;
 
@@ -494,7 +498,7 @@
     state.visible.forEach((slot) => drawPage(state, slot));
   }
 
-  new MutationObserver((records) => {
+  const paneObserver = new MutationObserver((records) => {
     for (const r of records)
       for (const n of r.addedNodes) {
         if (n.nodeType !== 1) continue;
@@ -505,7 +509,8 @@
         if (n.matches(".vplayer")) mountPlayer(n);
         n.querySelectorAll(".vplayer").forEach(mountPlayer);
       }
-  }).observe(session, { childList: true, subtree: true });
+  });
+  paneObserver.observe(session, { childList: true, subtree: true });
 
   /* ================================================================ *
    * Videos: a library and a player, after playful
@@ -1751,6 +1756,7 @@
         });
         const files = new Set(groups.flat().map((r) => r[2][0]));
         io.print(asciiTable(["TAG", "#", "FILE", "DATE", "TITLE"], groups, { right: [1] }));
+        if (!args.length) io.go(root.url || "/tags/", "tags", null);
         io.print(`<p class="muted">${dirs.length} tag${dirs.length === 1 ? "" : "s"}, ${files.size} file${files.size === 1 ? "" : "s"}.</p>`);
         return 0;
       },
@@ -1981,6 +1987,28 @@
       },
     },
 
+    split: {
+      usage: "split",
+      desc: "split the window: a second shell below",
+      man: "Splits the window into a top and a bottom pane. Each pane is a whole\nshell, with its own folder and scrollback. The new one opens below, in\nthe same folder. Drag the divider to give either more room, or focus it\nand use the arrow keys; double-click it to even them out. Click a pane\nto type in it. unsplit closes the pane you are in.",
+      run(args, io) {
+        if (panes.length > 1) return io.err("split: the window is already split. Drag the divider to resize, or run unsplit to close this pane.");
+        setTimeout(openSplit, 0);
+        return 0;
+      },
+    },
+
+    unsplit: {
+      usage: "unsplit",
+      desc: "close the pane you're in",
+      run(args, io) {
+        if (panes.length < 2) return io.err("unsplit: the window isn't split. Run split to split it.");
+        const p = pane;
+        setTimeout(() => closePane(p), 0);
+        return 0;
+      },
+    },
+
     neofetch: {
       usage: "neofetch",
       desc: "system info, with a logo",
@@ -2135,7 +2163,7 @@
     });
   }
 
-  async function submit(raw, { record = true, push = true } = {}) {
+  async function submit(raw, { record = true, push = true, replace = false } = {}) {
     let line = raw;
     let bangError = null;
     try {
@@ -2175,9 +2203,10 @@
     }
     if (ctx.url) {
       if (push && ctx.url !== location.pathname) history.pushState({ shell: true }, "", ctx.url);
+      else if (replace) history.replaceState({ shell: true }, "", ctx.url);
       document.title = ctx.title && ctx.title.includes(CFG.title) ? ctx.title : ctx.title ? `${ctx.title} · ${CFG.title}` : CFG.title;
     }
-    updateTabs(ctx.file);
+    updateTabs();
     setBusy(false);
     settle(block);
   }
@@ -2206,6 +2235,8 @@
     if (!node) return null;
     if (node.library) return rel(path) === "." ? "play" : `cd ${rel(path)} && play`;
     if (node.video) return `play ${rel(path)}`;
+    /* ~/tags shows the tags table, as the tags page does. */
+    if (node.path === "~/tags") return rel(path) === "." ? "tags" : `cd ${rel(path)} && tags`;
     if (node.type === "dir") {
       const hasFiles = node.children.some((c) => c.type !== "dir");
       const where = rel(path);
@@ -2239,19 +2270,126 @@
     return { cols: Math.max(1, Math.floor(w / cw)), rows: Math.max(1, Math.floor(screen.clientHeight / lh)) };
   }
 
-  function updateTabs(filePath) {
-    if (!tabs) return;
-    const all = [...tabs.querySelectorAll(".tab")];
-    let active = all.find((t) => filePath && t.dataset.path === filePath);
-    if (!active) {
-      let best = null;
-      for (const t of all) {
-        const p = t.dataset.path;
-        if ((cwd === p || cwd.startsWith(p + "/")) && (!best || p.length > best.dataset.path.length)) best = t;
-      }
-      active = best;
+  /* ---------- tabs: one session each, like Terminal ----------
+     Every tab keeps its own scrollback, folder, address and scroll spot.
+     The tabs from settings.yml open at their path the first time you visit
+     them. + opens a new tab at home; those have a × to close them. A tab
+     that is not showing keeps its nodes in a fragment, so players, PDFs and
+     galleries come back as they were. */
+
+  const TABS = [];
+  let current = null;
+
+  function tabOf(el) {
+    return TABS.find((t) => t.el === el);
+  }
+
+  function updateTabs() {
+    TABS.forEach((t) => (t === current ? t.el.setAttribute("aria-current", "page") : t.el.removeAttribute("aria-current")));
+    if (current && current.own) current.label.textContent = cwd === "~" ? "~" : baseOf(cwd);
+  }
+
+  function ownTab(label) {
+    const el = document.createElement("span");
+    el.className = "tab tab-own";
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.innerHTML = `<span class="tab-label"></span><span class="tab-x" role="button" aria-label="Close tab" title="close tab">×</span>`;
+    el.firstElementChild.textContent = label;
+    tabs.insertBefore(el, tabs.querySelector(".tab-new"));
+    const t = { el, label: el.firstElementChild, own: true, path: "~", frag: null };
+    TABS.push(t);
+    return t;
+  }
+
+  function stash(t) {
+    panesEl.querySelectorAll("video").forEach((v) => v.pause());
+    pane.cwd = cwd;
+    pane.oldCwd = oldCwd;
+    panes.forEach((p) => (p.scroll = p.screen.scrollTop));
+    t.frag = document.createDocumentFragment();
+    t.frag.append(...panesEl.childNodes);
+    Object.assign(t, { panes, pane, split: panesEl.classList.contains("split"), url: location.pathname + location.search, title: document.title });
+  }
+
+  function switchTab(t) {
+    if (!t || t === current || busy) return;
+    if (current) stash(current);
+    current = t;
+    if (t.frag) {
+      panesEl.append(t.frag);
+      t.frag = null;
+      panes = t.panes;
+      panesEl.classList.toggle("split", t.split);
+      bindPane(t.pane);
+      panes.forEach((p) => (p.screen.scrollTop = p.scroll || 0));
+      history.replaceState({ shell: true }, "", t.url);
+      document.title = t.title;
+      redrawLive();
+      if (finePointer) input.focus({ preventScroll: true });
+      return;
     }
-    all.forEach((t) => (t === active ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current")));
+    /* First visit: one pane, a fresh login, then the tab's page. */
+    panesEl.replaceChildren();
+    panesEl.classList.remove("split");
+    const fresh = makePane("~");
+    panesEl.append(fresh.screen);
+    panes = [fresh];
+    bindPane(fresh);
+    if (t.path === "~") return restartSession({ push: false });
+    session.innerHTML = `<p class="login">Last login: ${esc(loginDate(new Date()))} on ttys00${1 + Math.floor(Math.random() * 8)}</p>`;
+    oldCwd = cwd;
+    setCwd("~");
+    updateTabs();
+    screen.scrollTop = 0;
+    FS.ready.then(() => {
+      const cmd = t === current && commandFor(t.path);
+      if (cmd) typeAndRun(cmd, { record: false, push: false, replace: true });
+    });
+  }
+
+  function newTab() {
+    if (busy) return;
+    switchTab(ownTab("~"));
+  }
+
+  function closeTab(t) {
+    if (!t || !t.own || busy) return;
+    const i = TABS.indexOf(t);
+    if (t === current) switchTab(TABS[i - 1] || TABS[i + 1]);
+    if (t === current) return;
+    TABS.splice(i, 1);
+    t.frag = null;
+    t.el.remove();
+  }
+
+  if (tabs) {
+    for (const el of tabs.querySelectorAll(".tab")) TABS.push({ el, path: el.dataset.path, own: false, frag: null });
+    /* The page that loaded belongs to the tab it highlights, or to a new one. */
+    current = TABS.find((t) => t.el.hasAttribute("aria-current")) || ownTab(cwd === "~" ? "~" : baseOf(cwd));
+    updateTabs();
+
+    tabs.addEventListener("click", (e) => {
+      const plus = e.target.closest(".tab-new");
+      const el = e.target.closest(".tab");
+      if (!plus && !el) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; /* let the browser open it */
+      e.preventDefault();
+      if (plus) return newTab();
+      if (e.target.closest(".tab-x")) return closeTab(tabOf(el));
+      switchTab(tabOf(el));
+    });
+    tabs.addEventListener("auxclick", (e) => {
+      const el = e.target.closest(".tab-own");
+      if (el && e.button === 1) closeTab(tabOf(el));
+    });
+    tabs.addEventListener("keydown", (e) => {
+      const el = e.target.closest(".tab-own");
+      if (el && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        switchTab(tabOf(el));
+      }
+    });
   }
 
   const MODES = ["dark", "light", "auto", "toggle"];
@@ -2425,7 +2563,7 @@
 
   /* ---------- keys ---------- */
 
-  input.addEventListener("keydown", (e) => {
+  function onPromptKey(e) {
     if (busy) {
       e.preventDefault();
       return;
@@ -2487,14 +2625,11 @@
     }
     lastTab = e.key === "Tab" ? lastTab : null;
     requestAnimationFrame(() => render());
-  });
+  }
 
-  input.addEventListener("input", () => render());
   document.addEventListener("selectionchange", () => {
     if (document.activeElement === input) render();
   });
-  input.addEventListener("focus", () => live.classList.add("focused"));
-  input.addEventListener("blur", () => live.classList.remove("focused"));
 
   /* Typing anywhere goes to the prompt. */
   document.addEventListener("keydown", (e) => {
@@ -2506,13 +2641,147 @@
     }
   });
 
-  /* Click the screen to focus the prompt, unless selecting text. */
-  screen.addEventListener("click", (e) => {
-    if (e.target.closest("a, button, input, th[aria-sort], .ig, .imgcat, .pdf, .vplayer, .vlib, iframe")) return;
-    const sel = window.getSelection();
-    if (sel && String(sel).length) return;
+  /* ---------- panes ---------- */
+
+  let pane = { screen, session, live, input, view, cwd, oldCwd };
+  let panes = [pane];
+
+  /** Listen on one pane: its prompt keys, and clicks that focus it. */
+  function wirePane(p) {
+    p.input.addEventListener("keydown", onPromptKey);
+    p.input.addEventListener("input", () => render());
+    p.input.addEventListener("focus", () => {
+      if (p !== pane && !focusPane(p)) return;
+      p.live.classList.add("focused");
+    });
+    p.input.addEventListener("blur", () => p.live.classList.remove("focused"));
+    /* A click in a pane focuses it first, so a link runs where it was clicked. */
+    p.screen.addEventListener("click", (e) => {
+      if (p !== pane && !focusPane(p)) return;
+      if (e.target.closest("a, button, input, th[aria-sort], .ig, .imgcat, .pdf, .vplayer, .vlib, iframe")) return;
+      const sel = window.getSelection();
+      if (sel && String(sel).length) return;
+      input.focus({ preventScroll: true });
+    }, true);
+    paneObserver.observe(p.session, { childList: true, subtree: true });
+  }
+
+  /** Make p the focused pane. Not while a command runs. */
+  function focusPane(p) {
+    if (p === pane) return true;
+    if (busy) {
+      input.focus({ preventScroll: true });
+      return false;
+    }
+    pane.cwd = cwd;
+    pane.oldCwd = oldCwd;
+    bindPane(p);
+    return true;
+  }
+
+  function bindPane(p) {
+    pane = p;
+    ({ screen, session, live, input, view } = p);
+    cwd = p.cwd;
+    oldCwd = p.oldCwd;
+    panes.forEach((q) => q.screen.classList.toggle("active", q === p));
+    updateTabs();
+    render();
+  }
+
+  function makePane(dir) {
+    const el = document.createElement("main");
+    el.className = "screen";
+    el.innerHTML =
+      `<div class="session" role="log" aria-label="Terminal output"></div>` +
+      `<div class="line live" data-cwd="${esc(dir)}">${promptHtml(dir)} <span class="view" aria-hidden="true"><span class="cursor"> </span></span>` +
+      `<input class="cmd-input" type="text" aria-label="Command" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div>`;
+    const p = { screen: el, session: el.firstElementChild, live: el.lastElementChild, input: el.querySelector("input"), view: el.querySelector(".view"), cwd: dir, oldCwd: dir };
+    wirePane(p);
+    return p;
+  }
+
+  /* The divider: drag it, or focus it and use the arrow keys. Double-click
+     puts it back in the middle. The split remembers where you left it. */
+  const SPLIT_MIN = 12;
+  function setSplit(pct) {
+    pct = Math.min(100 - SPLIT_MIN, Math.max(SPLIT_MIN, Math.round(pct)));
+    if (panes.length > 1) {
+      panes[0].screen.style.flex = `0 0 calc(${pct}% - 4px)`;
+      const d = panesEl.querySelector(".divider");
+      if (d) d.setAttribute("aria-valuenow", String(pct));
+    }
+    store.set("split", String(pct));
+  }
+
+  function makeDivider() {
+    const d = document.createElement("div");
+    d.className = "divider";
+    d.tabIndex = 0;
+    d.title = "drag to resize; double-click to even out";
+    Object.entries({ role: "separator", "aria-orientation": "horizontal", "aria-label": "Resize panes", "aria-valuemin": SPLIT_MIN, "aria-valuemax": 100 - SPLIT_MIN }).forEach(([k, v]) => d.setAttribute(k, v));
+    d.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      d.setPointerCapture(e.pointerId);
+      d.classList.add("dragging");
+      document.documentElement.classList.add("dragging-panes");
+    });
+    d.addEventListener("pointermove", (e) => {
+      if (!d.hasPointerCapture(e.pointerId)) return;
+      const r = panesEl.getBoundingClientRect();
+      setSplit(((e.clientY - r.top) / r.height) * 100);
+    });
+    const stop = () => {
+      d.classList.remove("dragging");
+      document.documentElement.classList.remove("dragging-panes");
+    };
+    d.addEventListener("pointerup", stop);
+    d.addEventListener("lostpointercapture", stop);
+    d.addEventListener("dblclick", () => setSplit(50));
+    d.addEventListener("keydown", (e) => {
+      const now = Number(d.getAttribute("aria-valuenow")) || 50;
+      const step = e.shiftKey ? 10 : 5;
+      if (e.key === "ArrowUp") setSplit(now - step);
+      else if (e.key === "ArrowDown") setSplit(now + step);
+      else if (e.key === "Home") setSplit(SPLIT_MIN);
+      else if (e.key === "End") setSplit(100 - SPLIT_MIN);
+      else return;
+      e.preventDefault();
+    });
+    return d;
+  }
+
+  /** Split the window: a new shell below, in the same folder. */
+  function openSplit() {
+    if (panes.length > 1 || busy) return;
+    pane.cwd = cwd;
+    pane.oldCwd = oldCwd;
+    const p = makePane(cwd);
+    panesEl.append(makeDivider(), p.screen);
+    panes.push(p);
+    panesEl.classList.add("split");
+    setSplit(Number(store.get("split", "50")) || 50);
+    bindPane(p);
     input.focus({ preventScroll: true });
-  });
+  }
+
+  /** Close a pane; the other one fills the window. */
+  function closePane(p) {
+    if (panes.length < 2 || busy) return;
+    const keep = panes.find((q) => q !== p);
+    p.screen.querySelectorAll("video").forEach((v) => v.pause());
+    p.screen.remove();
+    panesEl.querySelector(".divider")?.remove();
+    panes = [keep];
+    panesEl.classList.remove("split");
+    keep.screen.style.flex = "";
+    if (p === pane) bindPane(keep);
+    keep.screen.classList.remove("active");
+    input.focus({ preventScroll: true });
+  }
+
+  wirePane(pane);
 
   /* ================================================================ *
    * Image grids (the imageGrid shortcode)
@@ -2688,22 +2957,44 @@
    * Session: restart
    * ================================================================ */
 
+  /* A page can hold a command's output drawn at build time, in an element
+     with data-live="<command>". Once the shell is up, run the command there
+     so the output fits this screen, and again when the window resizes. */
+  async function redrawLive(root = session) {
+    await FS.ready;
+    for (const el of root.querySelectorAll("[data-live]")) {
+      const out = document.createElement("div");
+      try {
+        await runOne(el.dataset.live.split(" "), makeIO(out, {}));
+        el.replaceChildren(...out.childNodes);
+      } catch {}
+    }
+  }
+  let liveTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => redrawLive(), 150);
+  });
+
   /* A new session: a clean screen showing the home page, as a fresh
      Terminal window would. The red light lands here. */
-  function restartSession() {
+  function restartSession({ push = true } = {}) {
+    if (panes.length > 1) closePane(panes.find((q) => q !== pane));
     session.innerHTML = `<p class="login">Last login: ${esc(loginDate(new Date()))} on ttys00${1 + Math.floor(Math.random() * 8)}</p>`;
     const login = session.firstElementChild;
     oldCwd = cwd;
     setCwd("~");
-    updateTabs(null);
+    updateTabs();
     setBusy(false);
     screen.scrollTop = 0;
-    if (location.pathname !== "/") history.pushState({ shell: true }, "", "/");
+    if (location.pathname !== "/") history[push ? "pushState" : "replaceState"]({ shell: true }, "", "/");
+    document.title = CFG.title;
     fetchPage("/")
       .then((doc) => {
         if (!login.isConnected) return;
         const nodes = [...doc.querySelectorAll("#session > *")].filter((n) => n.id !== "last-login");
         login.after(...nodes.map((n) => document.importNode(n, true)));
+        redrawLive();
         screen.scrollTop = 0;
       })
       .catch(() => {});
@@ -2744,6 +3035,7 @@
     session.querySelectorAll("figure.pdf").forEach(mountPdf);
     session.querySelectorAll(".vlib").forEach(mountLibrary);
     session.querySelectorAll(".vplayer").forEach(mountPlayer);
+    redrawLive();
     history.replaceState({ shell: true }, "", location.href);
     syncThemeColor();
     FS.ready.then(() => setTimeout(() => loadThemes().then((d) => (themeIds = d.list.map((t) => t.id))).catch(() => {}), 300));

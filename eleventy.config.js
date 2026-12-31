@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import figlet from "figlet";
+import { asciiTable, esc } from "./lib/ascii-table.js";
 import { load as loadYaml } from "js-yaml";
 import markdownItAnchor from "markdown-it-anchor";
 import markdownItDeflist from "markdown-it-deflist";
@@ -234,6 +235,43 @@ export default async function (eleventyConfig) {
   );
   eleventyConfig.addFilter("widest", (text) => Math.max(...String(text).split("\n").map((l) => [...l].length)));
   eleventyConfig.addFilter("lsDate", lsDate);
+  /* What `posts` prints, drawn at build time for the home page. The shell
+     redraws it to fit the screen once it starts. */
+  eleventyConfig.addFilter("postsTable", (posts) => {
+    if (!posts.length) return '<p class="muted">No posts yet.</p>';
+    const rows = posts.map((p) => {
+      const title = p.data.title || p.data.fsPath.split("/").pop();
+      return [
+        [title, `<a class="name f-md" href="${esc(p.url)}" data-path="${esc(p.data.fsPath)}">${esc(title)}</a>`],
+        [p.data.description || "", null],
+        [lsDate(p.date), `<span class="muted">${lsDate(p.date)}</span>`],
+      ];
+    });
+    return asciiTable(["TITLE", "SUMMARY", "DATE"], [rows], { wrap: [1], cols: 120 }) +
+      `<p class="muted">${posts.length} post${posts.length === 1 ? "" : "s"}.</p>`;
+  });
+  /* What `tags` prints, drawn at build time for the tags page. */
+  eleventyConfig.addFilter("tagsTable", (tagList, collections) => {
+    const slug = eleventyConfig.getFilter("slugify");
+    const dirs = tagList.map((t) => ({ tag: slug(t), items: collections[t] || [] })).sort((a, b) => a.tag.localeCompare(b.tag));
+    if (!dirs.length) return '<p class="muted">No tags yet.</p>';
+    const groups = dirs.map(({ tag, items }) => {
+      const files = [...items].sort((a, b) => b.date - a.date);
+      return files.map((p, i) => {
+        const name = p.data.fsPath.split("/").pop();
+        return [
+          i ? ["", ""] : [tag, `<a class="name f-dir" href="/tags/${esc(tag)}/" data-path="~/tags/${esc(tag)}">${esc(tag)}</a>`],
+          i ? ["", ""] : [String(files.length), String(files.length)],
+          [name, `<a class="name f-md" href="${esc(p.url)}" data-path="${esc(p.data.fsPath)}">${esc(name)}</a>`],
+          [lsDate(p.date), `<span class="muted">${lsDate(p.date)}</span>`],
+          [p.data.title || "", esc(p.data.title || "")],
+        ];
+      });
+    });
+    const files = new Set(groups.flat().map((r) => r[2][0]));
+    return asciiTable(["TAG", "#", "FILE", "DATE", "TITLE"], groups, { right: [1] }) +
+      `<p class="muted">${dirs.length} tag${dirs.length === 1 ? "" : "s"}, ${files.size} file${files.size === 1 ? "" : "s"}.</p>`;
+  });
   eleventyConfig.addFilter("humanSize", humanSize);
   eleventyConfig.addFilter("loginDate", (d) => {
     const x = new Date(d);

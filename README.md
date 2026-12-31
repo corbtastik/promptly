@@ -112,7 +112,7 @@ see them all.
 | `mode` | `dark`, `light` or `auto` (follow the OS) |
 | `zoom` | `true` starts the window filling the browser, as if the green light were on |
 | `extensions` | optional features, each off until set to `true`; `s3` is the S3 browser below |
-| `tabs` | the tab bar; each tab has a `path` in the shell and a `url` |
+| `tabs` | the tab bar; each tab has a `path` in the shell and a `url`. Each tab is its own session, and `+` opens another at home |
 | `font` | the font stack and an optional Google Fonts URL |
 | `url` | the site's address, used in the feed |
 
@@ -121,12 +121,14 @@ see them all.
 Run `help` to list them all and `man <command>` to learn one:
 
 `ls cd pwd cat head wc grep find tree open history clear echo uptime alias theme mode
-posts tags settings play neofetch`
+posts tags settings play split unsplit neofetch`
 
 The shell also has aliases (`ll`, `la`, `less`, `..`), `&&`, `||` and `;`, `!!` and
 `!n`, `$VARS` and `*` globs. To change folders, use `cd`.
 
 - `posts` draws a table of every post: title, summary and date.
+- `split` splits the window into a top and a bottom shell. Drag the divider to
+  resize them. `unsplit` closes the pane you are in.
 - `tags` draws a table of every tag and the posts that carry it.
 - `settings` draws `settings.yml` as a table: each setting, its value and what it
   is for. The summary is the comment after the key in `settings.yml`.

@@ -53,17 +53,19 @@
       {%- for tab in site.tabs %}
       <a class="tab" href="{{ tab.url }}" data-path="{{ tab.path }}"{% if tab.path == activeTab %} aria-current="page"{% endif %}>{{ tab.label }}</a>
       {%- endfor %}
-      <a class="tab-new" href="/" target="_blank" rel="noopener" aria-label="New tab" title="New tab">+</a>
+      <a class="tab-new" href="/" target="_blank" rel="noopener" aria-label="New tab" title="new tab">+</a>
     </nav>
+    <div class="panes" id="panes">
     <main class="screen" id="screen">
       <div id="session" role="log" aria-label="Terminal output">
         <p class="login" id="last-login">Last login: {{ page.date | loginDate }} on ttys001</p>
         {{ content | safe }}
       </div>
       <div class="line live" id="live" data-cwd="{{ here }}">
-        {{- prompt(here) }} <label class="sr-only" for="cmd">Command</label><span class="view" id="view" aria-hidden="true"><span class="cursor"> </span></span><input id="cmd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        {{- prompt(here) }} <label class="sr-only" for="cmd">Command</label><span class="view" id="view" aria-hidden="true"><span class="cursor"> </span></span><input id="cmd" class="cmd-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
       </div>
     </main>
+    </div>
   </div>
 </div>
 <noscript><p class="noscript">JavaScript is off, so this is a read-only terminal. Every name is still a link.</p></noscript>

@@ -197,6 +197,34 @@ body {
 .tab[aria-current]::before,
 .tab[aria-current] + .tab::before { display: none; }
 
+.tab-own {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  cursor: default;
+  user-select: none;
+  padding: 0 22px;
+}
+.tab-label { overflow: hidden; text-overflow: ellipsis; }
+.tab-x {
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0;
+}
+.tab-own:hover .tab-x,
+.tab-own:focus-visible .tab-x { opacity: 0.8; }
+.tab-x:hover { opacity: 1; background: color-mix(in srgb, var(--chrome-fg) 20%, transparent); }
+@media (pointer: coarse) { .tab-own[aria-current] .tab-x { opacity: 0.7; } }
+
 .tab-new {
   flex: none;
   width: 24px;
@@ -213,7 +241,40 @@ body {
 }
 .tab-new:hover { background: var(--tab-active); }
 
-/* ---------- the screen ---------- */
+/* ---------- the screen, and split panes ---------- */
+
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.divider {
+  flex: none;
+  height: 7px;
+  background: var(--tab);
+  border-top: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  cursor: row-resize;
+  touch-action: none;
+  position: relative;
+}
+.divider::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 36px;
+  height: 1px;
+  margin-left: -18px;
+  background: var(--chrome-fg);
+  opacity: 0.45;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--chrome-fg) 45%, transparent);
+}
+.divider:hover, .divider:focus-visible, .divider.dragging { background: color-mix(in srgb, var(--magenta) 35%, var(--tab)); outline: none; }
+.split .screen { flex: 1 1 0; }
+.split .screen:not(.active) { filter: saturate(0.75) brightness(0.88); }
+.dragging-panes, .dragging-panes * { cursor: row-resize !important; user-select: none !important; }
 
 .screen {
   position: relative;
@@ -242,8 +303,8 @@ body {
 }
 
 .output { overflow-wrap: anywhere; }
-.output > p { margin: 0 0 0.5em; }
-.output > p:last-child { margin-bottom: 0; }
+.output > p, .output > [data-live] > p { margin: 0 0 0.5em; }
+.output > p:last-child, .output > [data-live] > p:last-child { margin-bottom: 0; }
 
 pre.text {
   margin: 0;
@@ -266,7 +327,7 @@ pre.text {
 .live { position: relative; }
 .live[hidden] { display: none; }
 
-#cmd {
+.cmd-input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -279,7 +340,7 @@ pre.text {
   caret-color: transparent;
   pointer-events: none;
 }
-html:not(.js) #cmd { display: none; }
+html:not(.js) .cmd-input { display: none; }
 
 .view { white-space: pre-wrap; }
 

@@ -31,7 +31,7 @@ This page comes from one markdown file, `src/demo.md`. In the shell it lives at
 
 * **A terminal window** with traffic lights, tabs and a colored prompt.
   The default theme draws it in magenta, yellow and cyan on navy.
-* **A live shell.** It has 24 commands, tab completion, history and aliases. Run
+* **A live shell.** It has 26 commands, tab completion, history and aliases. Run
   `help` to see them.
 * **A filesystem built from your content.** Posts live in `~/posts`, tags in
   `~/tags` and photos in `~/images`.
