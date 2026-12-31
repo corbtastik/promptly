@@ -4,6 +4,13 @@
 <span class="ps"><span class="ps-u">{{ site.user }}</span><span class="ps-at">@</span><span class="ps-h">{{ site.host }}</span><span class="ps-c">:</span><span class="ps-p">{{ cwd }}</span><span class="ps-pipe">|</span><span class="ps-ar">⇒</span></span>
 {%- endmacro %}
 
+{#- The banner: a blurred glow layer under the crisp art, both painted with
+    the same moving colors (css/banner.css). js/shell.js builds the same markup. -#}
+{% macro banner(cls = "") -%}
+{%- set art = site.banner | figlet(site.bannerFont) -%}
+<div class="bx-wrap {{ cls }}" style="--w:{{ art | widest }}"><div class="bx bx-{{ site.bannerEffect or 'none' }}" role="img" aria-label="{{ site.banner }}"><pre class="bx-glow" aria-hidden="true">{{ art }}</pre><pre class="bx-art" aria-hidden="true">{{ art }}</pre></div></div>
+{%- endmacro %}
+
 {#- One command and its output, as it would sit in the scrollback. -#}
 {% macro block(cwd, command) -%}
 <section class="cmd">
@@ -14,12 +21,12 @@
 
 {#- A file row for `ls -l`. -#}
 {% macro lsFile(item, from) -%}
-<div class="row"><span class="perm">-rw-r--r--</span><span class="ln">1</span><span class="own">{{ site.user }}</span><span class="grp">staff</span><span class="sz">{{ item.data.fileSize | humanSize }}</span><span class="dt">{{ item.date | lsDate }}</span><a class="name f-md" href="{{ item.url }}" data-path="{{ item.data.fsPath }}">{{ item.data.fsPath | basename }}</a><span class="note">{{ item.data.title }}</span></div>
+<div class="row"><span class="dt">{{ item.date | lsDate }}</span><a class="name f-md" href="{{ item.url }}" data-path="{{ item.data.fsPath }}">{{ item.data.fsPath | basename }}</a><span class="note">{{ item.data.title }}</span></div>
 {%- endmacro %}
 
 {#- A directory row for `ls -l`. -#}
 {% macro lsDir(name, path, url, count, date) -%}
-<div class="row"><span class="perm">drwxr-xr-x</span><span class="ln">{{ count + 2 }}</span><span class="own">{{ site.user }}</span><span class="grp">staff</span><span class="sz">{{ (count + 2) * 32 }}</span><span class="dt">{{ date | lsDate }}</span><a class="name f-dir" href="{{ url }}" data-path="{{ path }}">{{ name }}/</a><span class="note"></span></div>
+<div class="row"><span class="dt">{{ date | lsDate }}</span><a class="name f-dir" href="{{ url }}" data-path="{{ path }}">{{ name }}/</a><span class="note"></span></div>
 {%- endmacro %}
 
 {#- `ls -l` over a list of posts; `total` the way ls prints it. -#}

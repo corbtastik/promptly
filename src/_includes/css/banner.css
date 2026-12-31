@@ -1,0 +1,66 @@
+/* ---------- the banner (home page and neofetch) ----------
+ * A banner is two copies of the same art stacked in one grid cell: a
+ * blurred glow behind, the crisp art in front. Both carry the same moving
+ * color field, so the glow is a gaussian blur of the colors themselves.
+ */
+
+.bx {
+  display: inline-grid;
+  max-width: 100%;
+  margin: 0.25em 0 0;
+  isolation: isolate;
+}
+.bx pre {
+  grid-area: 1 / 1;
+  margin: 0;
+  font: inherit;
+  line-height: 1.02;
+  white-space: pre;
+  /* fit the widest line: a mono cell is about 0.6em wide */
+  font-size: min(1em, calc(100cqw / var(--w, 80) / 0.61));
+  color: var(--magenta);
+}
+.bx-wrap { container-type: inline-size; width: calc(var(--w, 80) * 0.61em); max-width: 100%; }
+
+/* the color field, painted through the glyphs (bx-none stays plain) */
+.bx:not(.bx-none) pre {
+  background: var(--field);
+  background-size: var(--size, 300% 300%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: var(--anim, bx-drift) var(--speed, 14s) ease-in-out infinite alternate;
+}
+.bx-none .bx-glow { display: none; }
+.bx .bx-glow {
+  filter: blur(var(--blur, 7px)) saturate(1.4);
+  opacity: var(--glow, 0.55);
+  z-index: -1;
+  user-select: none;
+}
+
+@keyframes bx-drift {
+  0%   { background-position: 0% 0%; }
+  33%  { background-position: 100% 40%; }
+  66%  { background-position: 30% 100%; }
+  100% { background-position: 80% 20%; }
+}
+
+/* plasma: hot blobs of the theme's colors, drifting slowly */
+.bx-plasma {
+  --field:
+    radial-gradient(circle at 15% 50%, var(--red), transparent 30%),
+    radial-gradient(circle at 40% 20%, var(--yellow), transparent 30%),
+    radial-gradient(circle at 60% 75%, var(--magenta), transparent 30%),
+    radial-gradient(circle at 85% 35%, var(--cyan), transparent 30%),
+    radial-gradient(circle at 50% 50%, var(--blue), transparent 60%),
+    var(--magenta);
+  --size: 400% 400%;
+  --speed: 18s;
+  --blur: 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bx pre, .bx-none .bx-glow { display: none; }
+.bx .bx-glow { animation: none !important; }
+}

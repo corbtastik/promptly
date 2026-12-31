@@ -2,8 +2,8 @@
 layout: layouts/terminal.njk
 cwd: "~"
 ---
-{%- from "partials/macros.njk" import block, lsPosts with context -%}
-<pre class="banner" aria-label="{{ site.banner }}">{{ site.banner | figlet(site.bannerFont) }}</pre>
+{%- from "partials/macros.njk" import block, lsPosts, banner with context -%}
+{{ banner("banner") }}
 <div class="motd">
 {%- for line in site.motd %}
   <p>{{ line | replace("<", "&lt;") | replace(r/`([^`]+)`/g, "<a class=\"run\" href=\"#\" data-cmd=\"$1\">$1</a>") | safe }}</p>

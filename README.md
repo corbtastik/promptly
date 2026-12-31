@@ -105,7 +105,8 @@ see them all.
 | `title` | the blog title: window title bar, browser tab, feed |
 | `user`, `host`, `home` | what the prompt and `pwd` show |
 | `shell`, `shellVersion` | the shell name in errors, `help` and `neofetch` |
-| `banner`, `bannerFont` | the home page banner; any [figlet](https://github.com/patorjk/figlet.js) font |
+| `banner`, `bannerFont` | the banner on the home page and in `neofetch`; any [figlet](https://github.com/patorjk/figlet.js) font |
+| `bannerEffect` | the banner's color effect: `plasma` (slow, blurred color blobs) or `none` for plain |
 | `motd` | lines under the banner; text in backticks becomes a clickable command |
 | `theme` | the default color theme (run `theme` to list all 75) |
 | `mode` | `dark`, `light` or `auto` (follow the OS) |

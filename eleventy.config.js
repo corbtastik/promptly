@@ -232,6 +232,7 @@ export default async function (eleventyConfig) {
   eleventyConfig.addFilter("figlet", (text, font = "ANSI Shadow") =>
     figlet.textSync(String(text), { font }).replace(/\s+$/gm, "").replace(/\n+$/, ""),
   );
+  eleventyConfig.addFilter("widest", (text) => Math.max(...String(text).split("\n").map((l) => [...l].length)));
   eleventyConfig.addFilter("lsDate", lsDate);
   eleventyConfig.addFilter("humanSize", humanSize);
   eleventyConfig.addFilter("loginDate", (d) => {

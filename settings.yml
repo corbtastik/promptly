@@ -15,10 +15,11 @@ home: /Users/corbs                  # the folder `pwd` prints for ~
 shell: sh                           # the shell name in errors, `help`, `neofetch` and $SHELL
 shellVersion: ""                    # an optional version shown after the shell name
 
-# Home page banner (any figlet font) and message of the day.
+# The banner (any figlet font, with a color effect) and message of the day.
 # Text in backticks becomes a clickable command.
-banner: promptly                    # the big text on the home page
-bannerFont: ANSI Shadow             # the figlet font the banner is drawn in
+banner: promptly                    # the big text on the home page and in neofetch
+bannerFont: ANSI Regular            # the figlet font the banner is drawn in
+bannerEffect: plasma                # the banner's color effect: plasma, or none for plain
 motd:                               # the welcome lines under the banner; backticks make commands
   - "Welcome. This blog is a shell: type a command, or just click things."
   - "Try `help`, `ls`, `cat demo.md`, `tree`, `grep eleventy` or `theme`."

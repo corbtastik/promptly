@@ -299,14 +299,13 @@ html:not(.js) #cmd { display: none; }
 
 .ls-l {
   display: grid;
-  grid-template-columns: repeat(7, auto) 1fr;
+  grid-template-columns: auto auto 1fr;
   column-gap: 1ch;
   justify-content: start;
   white-space: pre;
 }
 .ls-l .row { display: contents; }
 .ls-l .total { grid-column: 1 / -1; }
-.ls-l .sz, .ls-l .ln { text-align: right; }
 .ls-l .note {
   color: var(--muted);
   white-space: nowrap;
@@ -317,8 +316,7 @@ html:not(.js) #cmd { display: none; }
 .ls-l .note .arrow { color: var(--fg); }
 
 @media (max-width: 760px) {
-  .ls-l { grid-template-columns: auto auto 1fr; }
-  .ls-l .perm, .ls-l .ln, .ls-l .own, .ls-l .grp { display: none; }
+  .ls-l { grid-template-columns: auto 1fr; }
   .ls-l .note { grid-column: 1 / -1; padding: 0 0 0.35em 2ch; white-space: normal; }
 }
 
@@ -334,15 +332,7 @@ html:not(.js) #cmd { display: none; }
 
 /* ---------- small things ---------- */
 
-.banner {
-  margin: 0.6em 0 0.4em;
-  color: var(--magenta);
-  font: inherit;
-  font-size: min(1em, 2.35vw);
-  line-height: 1.02;
-  white-space: pre;
-  overflow: hidden;
-}
+.banner { margin: 0.6em 0 0.4em; }
 
 .motd { margin: 0 0 1em; }
 .motd p { margin: 0; }
@@ -374,7 +364,6 @@ mark   { background: none; color: var(--red); font-weight: 700; }
   gap: 0.5em 4ch;
   align-items: flex-start;
 }
-.fetch pre { margin: 0; font: inherit; color: var(--magenta); line-height: 1.02; font-size: min(1em, 2.35vw); }
 .fetch dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; column-gap: 1ch; }
 .fetch dt { color: var(--magenta); font-weight: 700; }
 .fetch dd { margin: 0; }

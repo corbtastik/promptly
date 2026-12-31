@@ -266,28 +266,15 @@
   }
 
   function lsRow(node, label) {
-    let perm, ln, size, note = "";
-    if (node.type === "dir") {
-      const n = node.children.length;
-      perm = "drwxr-xr-x";
-      ln = n + 2;
-      size = String((n + 2) * 32);
-    } else if (node.type === "link") {
+    let note = "";
+    if (node.type === "link") {
       const t = follow(node);
-      perm = "lrwxr-xr-x";
-      ln = 1;
-      size = String(node.rel.length);
       note = `<span class="arrow">-&gt; ${esc(node.rel)}</span> ${esc((t && t.title) || "")}`;
-    } else {
-      perm = "-rw-r--r--";
-      ln = 1;
-      size = node.image && !node.s3 ? "-" : humanSize(node.size || 0);
+    } else if (node.type !== "dir") {
       note = esc(node.title || "");
     }
     return (
-      `<div class="row"><span class="perm">${perm}</span><span class="ln">${ln}</span>` +
-      `<span class="own">${esc(CFG.user)}</span><span class="grp">staff</span>` +
-      `<span class="sz">${size}</span><span class="dt">${lsDate(node.date)}</span>` +
+      `<div class="row"><span class="dt">${lsDate(node.date)}</span>` +
       `${nameLink(node, label)}<span class="note">${note}</span></div>`
     );
   }
@@ -303,6 +290,16 @@
   const SWATCH = ["bg", "red", "green", "yellow", "blue", "magenta", "cyan", "fg"];
 
   /** Color chips for a theme's colors, or a snapshot of the live theme when given none. */
+  /** The banner, as the home page draws it: a blurred glow layer under the crisp art. */
+  function bannerHtml() {
+    const art = esc(CFG.banner || "");
+    const w = Math.max(1, ...(CFG.banner || "").split("\n").map((l) => [...l].length));
+    return (
+      `<div class="bx-wrap" style="--w:${w}"><div class="bx bx-${esc(CFG.bannerEffect || "none")}" role="img" aria-label="${esc(CFG.title)}">` +
+      `<pre class="bx-glow" aria-hidden="true">${art}</pre><pre class="bx-art" aria-hidden="true">${art}</pre></div></div>`
+    );
+  }
+
   function swatches(colors) {
     if (!colors) {
       const css = getComputedStyle(document.documentElement);
@@ -2031,9 +2028,8 @@
           ["Theme", `${esc(theme)} (${esc(document.documentElement.dataset.mode)})`],
           ["", swatches()],
         ];
-        io.print(
-          `<div class="fetch"><pre>${esc(CFG.banner)}</pre><dl>${info.map(([k, v]) => `<dt>${k ? esc(k) + ":" : ""}</dt><dd>${v}</dd>`).join("")}</dl></div>`,
-        );
+        const dl = `<dl>${info.map(([k, v]) => `<dt>${k ? esc(k) + ":" : ""}</dt><dd>${v}</dd>`).join("")}</dl>`;
+        io.print(`<div class="fetch">${bannerHtml()}${dl}</div>`);
         return 0;
       },
     },
