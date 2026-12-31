@@ -12,3 +12,6 @@ test-pattern.mp4:
 color-drift.mp4:
   title: Color drift
   description: Slow gradients in the pygmalion colors.
+dted-terrain-flyover.mp4:
+  title: DTED terrain flyover
+  description: A wireframe flight over elevation data, green lines on black.
